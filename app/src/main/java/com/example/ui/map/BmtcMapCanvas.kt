@@ -26,6 +26,7 @@ import com.example.domain.model.BengaluruTransitReference
 import com.example.domain.model.LatLngPoint
 import com.example.domain.model.LiveVehicle
 import com.example.domain.model.MetroLineColor
+import com.example.domain.model.MetroOperationalFilter
 import com.example.domain.model.MetroStation
 import com.example.domain.model.RouteDetail
 import com.example.domain.model.ServiceCategory
@@ -82,8 +83,6 @@ import org.maplibre.geojson.Point
 private const val STYLE_URI_OPENFREEMAP = "https://tiles.openfreemap.org/styles/liberty"
 
 // Sources
-private const val SRC_METRO_LINES = "bmtc-metro-lines-src"
-private const val SRC_METRO_LINES_IN_PROGRESS = "bmtc-metro-lines-in-progress-src"
 private const val SRC_METRO_STATIONS = "bmtc-metro-stations-src"
 private const val SRC_ROUTE_LINES = "bmtc-route-lines-src"
 private const val SRC_ROUTE_STOPS = "bmtc-route-stops-src"
@@ -93,8 +92,6 @@ private const val SRC_SELECTED_VEHICLE = "bmtc-selected-vehicle-src"
 private const val SRC_USER_LOCATION = "bmtc-user-location-src"
 
 // Layers
-private const val LYR_METRO_LINES = "bmtc-metro-lines-lyr"
-private const val LYR_METRO_LINES_IN_PROGRESS = "bmtc-metro-lines-in-progress-lyr"
 private const val LYR_METRO_STATIONS_CIRCLE = "bmtc-metro-stations-circle-lyr"
 private const val LYR_METRO_STATIONS_AVATAR = "bmtc-metro-stations-avatar-lyr"
 private const val LYR_METRO_STATIONS_LABEL = "bmtc-metro-stations-label-lyr"
@@ -121,6 +118,8 @@ fun BmtcMapCanvas(
     selectedRouteDetail: RouteDetail?,
     highlightedStops: List<StopSummary>,
     showMetroOverlay: Boolean,
+    metroStatusFilter: MetroOperationalFilter = MetroOperationalFilter.ALL,
+    selectedMetroLine: MetroLineColor? = null,
     userLocation: LatLngPoint?,
     cameraFocusEvent: SharedFlow<CameraFocusTarget>,
     onVehicleClick: (String) -> Unit,
@@ -406,16 +405,69 @@ fun BmtcMapCanvas(
         style.getSourceAs<GeoJsonSource>(SRC_HIGHLIGHT_STOPS)?.setGeoJson(fc)
     }
 
-    // Toggle Namma Metro overlay visibility instantaneously
-    LaunchedEffect(isStyleLoaded, showMetroOverlay) {
+    // Toggle & filter distinct Namma Metro line layers and station markers instantaneously
+    LaunchedEffect(isStyleLoaded, showMetroOverlay, metroStatusFilter, selectedMetroLine) {
         if (!isStyleLoaded) return@LaunchedEffect
         val style = mapLibreMap?.style ?: return@LaunchedEffect
-        val vis = if (showMetroOverlay) Property.VISIBLE else Property.NONE
-        style.getLayer(LYR_METRO_LINES)?.setProperties(visibility(vis))
-        style.getLayer(LYR_METRO_LINES_IN_PROGRESS)?.setProperties(visibility(vis))
-        style.getLayer(LYR_METRO_STATIONS_CIRCLE)?.setProperties(visibility(vis))
-        style.getLayer(LYR_METRO_STATIONS_AVATAR)?.setProperties(visibility(vis))
-        style.getLayer(LYR_METRO_STATIONS_LABEL)?.setProperties(visibility(vis))
+
+        BengaluruTransitReference.metroLineCatalog.forEach { info ->
+            val line = info.line
+            val lineSelected = selectedMetroLine == null || selectedMetroLine == line
+            val isHighlightedLine = selectedMetroLine == line
+
+            if (info.activeSegments.isNotEmpty()) {
+                val showActive = showMetroOverlay && lineSelected &&
+                    metroStatusFilter != MetroOperationalFilter.IN_PROGRESS
+                style.getLayerAs<LineLayer>(line.activeLayerId)?.setProperties(
+                    visibility(if (showActive) Property.VISIBLE else Property.NONE),
+                    lineWidth(if (isHighlightedLine) 6.2f else 4.6f)
+                )
+            }
+
+            if (info.inProgressSegments.isNotEmpty()) {
+                val showInProgress = showMetroOverlay && lineSelected &&
+                    metroStatusFilter != MetroOperationalFilter.ACTIVE
+                style.getLayerAs<LineLayer>(line.inProgressLayerId)?.setProperties(
+                    visibility(if (showInProgress) Property.VISIBLE else Property.NONE),
+                    lineWidth(if (isHighlightedLine) 5.2f else 3.8f)
+                )
+            }
+        }
+
+        val stationConditions = ArrayList<Expression>(2)
+        if (selectedMetroLine != null) {
+            stationConditions.add(
+                Expression.eq(Expression.get("line"), Expression.literal(selectedMetroLine.name))
+            )
+        }
+        when (metroStatusFilter) {
+            MetroOperationalFilter.ALL -> Unit
+            MetroOperationalFilter.ACTIVE -> stationConditions.add(
+                Expression.eq(Expression.get("isOperational"), Expression.literal(true))
+            )
+            MetroOperationalFilter.IN_PROGRESS -> stationConditions.add(
+                Expression.eq(Expression.get("isOperational"), Expression.literal(false))
+            )
+        }
+        val stationFilterExpr = when (stationConditions.size) {
+            0 -> Expression.literal(true)
+            1 -> stationConditions[0]
+            else -> Expression.all(*stationConditions.toTypedArray())
+        }
+
+        val stationVis = if (showMetroOverlay) Property.VISIBLE else Property.NONE
+        style.getLayerAs<CircleLayer>(LYR_METRO_STATIONS_CIRCLE)?.apply {
+            setFilter(stationFilterExpr)
+            setProperties(visibility(stationVis))
+        }
+        style.getLayerAs<SymbolLayer>(LYR_METRO_STATIONS_AVATAR)?.apply {
+            setFilter(stationFilterExpr)
+            setProperties(visibility(stationVis))
+        }
+        style.getLayerAs<SymbolLayer>(LYR_METRO_STATIONS_LABEL)?.apply {
+            setFilter(stationFilterExpr)
+            setProperties(visibility(stationVis))
+        }
     }
 
     // Update User GPS Location puck
@@ -458,37 +510,63 @@ private fun setupMapSourcesAndLayers(style: Style) {
         )
     }
 
-    // 2. Namma Metro static lines (active solid vs in-progress dashed) & stations
-    val activeMetroLineFeatures = BengaluruTransitReference.metroLineSegments
-        .filter { it.isOperational }
-        .map { segment ->
-            Feature.fromGeometry(
-                LineString.fromLngLats(segment.points.map { Point.fromLngLat(it.lng, it.lat) })
-            ).apply {
-                addStringProperty("colorHex", segment.line.colorHex)
-            }
-        }
-    val inProgressMetroLineFeatures = BengaluruTransitReference.metroLineSegments
-        .filter { !it.isOperational }
-        .map { segment ->
-            Feature.fromGeometry(
-                LineString.fromLngLats(segment.points.map { Point.fromLngLat(it.lng, it.lat) })
-            ).apply {
-                addStringProperty("colorHex", segment.line.colorHex)
-            }
-        }
+    // 2. Namma Metro distinct per-line sources & layers + stations
     val metroStationFeatures = BengaluruTransitReference.metroStations.map { st ->
         val mapLabel = if (st.isOperational) st.name else "${st.name} (In Progress)"
         Feature.fromGeometry(Point.fromLngLat(st.lng, st.lat)).apply {
             addStringProperty("stationId", st.id)
             addStringProperty("stationName", mapLabel)
+            addStringProperty("line", st.line.name)
+            addBooleanProperty("isOperational", st.isOperational)
             addStringProperty("colorHex", st.line.colorHex)
             addStringProperty("metroIconId", "metro_avatar_${st.line.name.lowercase()}")
         }
     }
 
-    style.addSource(GeoJsonSource(SRC_METRO_LINES, FeatureCollection.fromFeatures(activeMetroLineFeatures)))
-    style.addSource(GeoJsonSource(SRC_METRO_LINES_IN_PROGRESS, FeatureCollection.fromFeatures(inProgressMetroLineFeatures)))
+    BengaluruTransitReference.metroLineCatalog.forEach { info ->
+        val line = info.line
+        val parsedColor = Color.parseColor(line.colorHex)
+
+        if (info.activeSegments.isNotEmpty()) {
+            val activeFeatures = info.activeSegments.map { pts ->
+                Feature.fromGeometry(
+                    LineString.fromLngLats(pts.map { Point.fromLngLat(it.lng, it.lat) })
+                )
+            }
+            style.addSource(GeoJsonSource(line.activeSourceId, FeatureCollection.fromFeatures(activeFeatures)))
+            style.addLayer(
+                LineLayer(line.activeLayerId, line.activeSourceId).withProperties(
+                    lineColor(parsedColor),
+                    lineWidth(4.6f),
+                    lineOpacity(0.90f),
+                    lineCap(Property.LINE_CAP_ROUND),
+                    lineJoin(Property.LINE_JOIN_ROUND),
+                    visibility(Property.NONE)
+                )
+            )
+        }
+
+        if (info.inProgressSegments.isNotEmpty()) {
+            val progressFeatures = info.inProgressSegments.map { pts ->
+                Feature.fromGeometry(
+                    LineString.fromLngLats(pts.map { Point.fromLngLat(it.lng, it.lat) })
+                )
+            }
+            style.addSource(GeoJsonSource(line.inProgressSourceId, FeatureCollection.fromFeatures(progressFeatures)))
+            style.addLayer(
+                LineLayer(line.inProgressLayerId, line.inProgressSourceId).withProperties(
+                    lineColor(parsedColor),
+                    lineWidth(3.8f),
+                    lineOpacity(0.75f),
+                    lineDasharray(arrayOf(2.4f, 1.8f)),
+                    lineCap(Property.LINE_CAP_BUTT),
+                    lineJoin(Property.LINE_JOIN_ROUND),
+                    visibility(Property.NONE)
+                )
+            )
+        }
+    }
+
     style.addSource(GeoJsonSource(SRC_METRO_STATIONS, FeatureCollection.fromFeatures(metroStationFeatures)))
     style.addSource(GeoJsonSource(SRC_ROUTE_LINES))
     style.addSource(GeoJsonSource(SRC_ROUTE_STOPS))
@@ -496,29 +574,6 @@ private fun setupMapSourcesAndLayers(style: Style) {
     style.addSource(GeoJsonSource(SRC_USER_LOCATION))
     style.addSource(GeoJsonSource(SRC_SELECTED_VEHICLE))
     style.addSource(GeoJsonSource(SRC_VEHICLES))
-
-    // Metro layers (hidden initially until toggled or Metro tab opened)
-    style.addLayer(
-        LineLayer(LYR_METRO_LINES, SRC_METRO_LINES).withProperties(
-            lineColor(Expression.get("colorHex")),
-            lineWidth(4.5f),
-            lineOpacity(0.88f),
-            lineCap(Property.LINE_CAP_ROUND),
-            lineJoin(Property.LINE_JOIN_ROUND),
-            visibility(Property.NONE)
-        )
-    )
-    style.addLayer(
-        LineLayer(LYR_METRO_LINES_IN_PROGRESS, SRC_METRO_LINES_IN_PROGRESS).withProperties(
-            lineColor(Expression.get("colorHex")),
-            lineWidth(4.0f),
-            lineOpacity(0.75f),
-            lineDasharray(arrayOf(2.4f, 1.8f)),
-            lineCap(Property.LINE_CAP_BUTT),
-            lineJoin(Property.LINE_JOIN_ROUND),
-            visibility(Property.NONE)
-        )
-    )
     style.addLayer(
         CircleLayer(LYR_METRO_STATIONS_CIRCLE, SRC_METRO_STATIONS).withProperties(
             circleColor(Color.WHITE),

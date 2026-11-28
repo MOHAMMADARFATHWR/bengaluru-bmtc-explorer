@@ -11,6 +11,8 @@ import com.example.domain.model.FleetAnalytics
 import com.example.domain.model.GtfsSyncState
 import com.example.domain.model.LatLngPoint
 import com.example.domain.model.LiveVehicle
+import com.example.domain.model.MetroLineColor
+import com.example.domain.model.MetroOperationalFilter
 import com.example.domain.model.MetroStation
 import com.example.domain.model.MetroStationDetail
 import com.example.domain.model.RouteDetail
@@ -99,6 +101,12 @@ class MainViewModel @Inject constructor(
 
     private val _showMetroOverlay = MutableStateFlow(false)
     val showMetroOverlay: StateFlow<Boolean> = _showMetroOverlay.asStateFlow()
+
+    private val _metroStatusFilter = MutableStateFlow(MetroOperationalFilter.ALL)
+    val metroStatusFilter: StateFlow<MetroOperationalFilter> = _metroStatusFilter.asStateFlow()
+
+    private val _selectedMetroLine = MutableStateFlow<MetroLineColor?>(null)
+    val selectedMetroLine: StateFlow<MetroLineColor?> = _selectedMetroLine.asStateFlow()
 
     private val _selectedTerminus = MutableStateFlow<TerminusSummary?>(null)
     val selectedTerminus: StateFlow<TerminusSummary?> = _selectedTerminus.asStateFlow()
@@ -364,6 +372,35 @@ class MainViewModel @Inject constructor(
         _showMetroOverlay.value = !_showMetroOverlay.value
     }
 
+    fun selectMetroStatusFilter(filter: MetroOperationalFilter) {
+        _metroStatusFilter.value = filter
+        if (!_showMetroOverlay.value) {
+            _showMetroOverlay.value = true
+        }
+        // Clear a selected line if it has no stations/segments matching the newly picked status filter
+        val currentLine = _selectedMetroLine.value
+        if (currentLine != null && !currentLine.matchesFilter(filter)) {
+            _selectedMetroLine.value = null
+        }
+    }
+
+    fun selectMetroLine(line: MetroLineColor?) {
+        val next = if (line != null && _selectedMetroLine.value == line) null else line
+        _selectedMetroLine.value = next
+        if (next != null) {
+            _showMetroOverlay.value = true
+            val pts = BengaluruTransitReference.metroLinePolylines[next].orEmpty()
+            if (pts.size >= 2) {
+                _cameraFocusEvent.tryEmit(CameraFocusTarget.Bounds(pts))
+            }
+        }
+    }
+
+    fun resetMetroFilters() {
+        _metroStatusFilter.value = MetroOperationalFilter.ALL
+        _selectedMetroLine.value = null
+    }
+
     fun toggleFollowVehicle() {
         val next = !_isFollowingVehicle.value
         _isFollowingVehicle.value = next
@@ -474,6 +511,8 @@ class MainViewModel @Inject constructor(
     fun resetAllFiltersAndSelection() {
         _searchQuery.value = ""
         _selectedCategory.value = ServiceCategory.ALL
+        _metroStatusFilter.value = MetroOperationalFilter.ALL
+        _selectedMetroLine.value = null
         clearActiveSelection()
         recenterOnBengaluru()
     }

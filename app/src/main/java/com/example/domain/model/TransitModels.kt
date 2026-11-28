@@ -174,6 +174,12 @@ data class StopDetail(
     val arrivals: List<StopArrival>
 )
 
+enum class MetroOperationalFilter(val label: String, val shortLabel: String) {
+    ALL("All Statuses", "All Metro"),
+    ACTIVE("Active Only", "Active"),
+    IN_PROGRESS("In Progress Only", "In Progress")
+}
+
 enum class MetroLineStatus(val label: String, val isOperational: Boolean) {
     ACTIVE("Active", true),
     PARTIALLY_ACTIVE("Partially Active · In Progress", true),
@@ -183,52 +189,71 @@ enum class MetroLineStatus(val label: String, val isOperational: Boolean) {
 
 enum class MetroLineColor(
     val lineName: String,
+    val shortName: String,
     val colorHex: String,
     val corridor: String,
     val status: MetroLineStatus
 ) {
     PURPLE(
         lineName = "Purple Line",
+        shortName = "Purple",
         colorHex = "#7B1FA2",
         corridor = "Whitefield (Kadugodi) ↔ Challaghatta",
         status = MetroLineStatus.ACTIVE
     ),
     GREEN(
         lineName = "Green Line",
+        shortName = "Green",
         colorHex = "#2E7D32",
         corridor = "Madavara (BIEC) ↔ Silk Institute",
         status = MetroLineStatus.ACTIVE
     ),
     YELLOW(
         lineName = "Yellow Line",
+        shortName = "Yellow",
         colorHex = "#F9A825",
         corridor = "RV Road ↔ Bommasandra",
         status = MetroLineStatus.ACTIVE
     ),
     PINK(
         lineName = "Pink Line",
+        shortName = "Pink",
         colorHex = "#EC407A",
         corridor = "Kalena Agrahara ↔ Nagawara",
         status = MetroLineStatus.PARTIALLY_ACTIVE
     ),
     BLUE(
         lineName = "Blue Line",
+        shortName = "Blue",
         colorHex = "#0288D1",
         corridor = "Central Silk Board ↔ KR Pura ↔ Airport (KIA)",
         status = MetroLineStatus.UNDER_CONSTRUCTION
     ),
     ORANGE(
         lineName = "Orange Line",
+        shortName = "Orange",
         colorHex = "#FB8C00",
         corridor = "JP Nagar 4th Phase ↔ Kempapura (Phase 3)",
         status = MetroLineStatus.UNDER_CONSTRUCTION
     ),
     RED(
         lineName = "Red Line",
+        shortName = "Red",
         colorHex = "#D32F2F",
         corridor = "Hebbal ↔ Sarjapur (Phase 3A)",
         status = MetroLineStatus.PLANNED
-    )
+    );
+
+    val activeSourceId: String get() = "bmtc-metro-${name.lowercase()}-active-src"
+    val inProgressSourceId: String get() = "bmtc-metro-${name.lowercase()}-progress-src"
+    val activeLayerId: String get() = "bmtc-metro-${name.lowercase()}-active-lyr"
+    val inProgressLayerId: String get() = "bmtc-metro-${name.lowercase()}-progress-lyr"
+
+    fun matchesFilter(filter: MetroOperationalFilter): Boolean = when (filter) {
+        MetroOperationalFilter.ALL -> true
+        MetroOperationalFilter.ACTIVE -> status == MetroLineStatus.ACTIVE || status == MetroLineStatus.PARTIALLY_ACTIVE
+        MetroOperationalFilter.IN_PROGRESS -> status != MetroLineStatus.ACTIVE
+    }
 }
 
 @Immutable
@@ -240,7 +265,24 @@ data class MetroStation(
     val lng: Double,
     val isInterchange: Boolean = false,
     val isOperational: Boolean = line.status == MetroLineStatus.ACTIVE
-)
+) {
+    fun matchesFilter(filter: MetroOperationalFilter): Boolean = when (filter) {
+        MetroOperationalFilter.ALL -> true
+        MetroOperationalFilter.ACTIVE -> isOperational
+        MetroOperationalFilter.IN_PROGRESS -> !isOperational
+    }
+}
+
+@Immutable
+data class MetroLineInfo(
+    val line: MetroLineColor,
+    val stations: List<MetroStation>,
+    val activeSegments: List<List<LatLngPoint>>,
+    val inProgressSegments: List<List<LatLngPoint>>
+) {
+    val activeStationCount: Int get() = stations.count { it.isOperational }
+    val inProgressStationCount: Int get() = stations.count { !it.isOperational }
+}
 
 @Immutable
 data class MetroStationDetail(

@@ -102,6 +102,7 @@ import com.example.domain.model.GtfsSyncState
 import com.example.ui.components.FloatingSearchAndFilters
 import com.example.ui.components.GtfsLoadingOverlay
 import com.example.ui.components.LocationRationaleDialog
+import com.example.ui.components.MetroOverlayFilterBar
 import com.example.ui.components.OfflineWarningBanner
 import com.example.ui.components.SelectedVehicleCard
 import com.example.ui.map.BmtcMapCanvas
@@ -143,6 +144,8 @@ fun MainScreen(
     val selectedStopDetail by viewModel.selectedStopDetail.collectAsStateWithLifecycle()
     val selectedMetroDetail by viewModel.selectedMetroDetail.collectAsStateWithLifecycle()
     val showMetroOverlay by viewModel.showMetroOverlay.collectAsStateWithLifecycle()
+    val metroStatusFilter by viewModel.metroStatusFilter.collectAsStateWithLifecycle()
+    val selectedMetroLine by viewModel.selectedMetroLine.collectAsStateWithLifecycle()
     val selectedTerminus by viewModel.selectedTerminus.collectAsStateWithLifecycle()
     val routeList by viewModel.routeList.collectAsStateWithLifecycle()
     val groupedRouteNumbers by viewModel.groupedRouteNumbers.collectAsStateWithLifecycle()
@@ -542,8 +545,13 @@ fun MainScreen(
 
                             ExplorerTab.NAMMA_METRO -> NammaMetroTab(
                                 showMetroOverlay = showMetroOverlay,
+                                metroStatusFilter = metroStatusFilter,
+                                selectedMetroLine = selectedMetroLine,
                                 selectedMetroDetail = selectedMetroDetail,
                                 onToggleMetroOverlay = viewModel::toggleMetroOverlay,
+                                onStatusFilterSelected = viewModel::selectMetroStatusFilter,
+                                onLineSelected = viewModel::selectMetroLine,
+                                onResetMetroFilters = viewModel::resetMetroFilters,
                                 onStationClick = viewModel::onMetroStationSelected,
                                 onClearStation = viewModel::clearMetroSelection,
                                 onStopClick = { stopId ->
@@ -602,6 +610,8 @@ fun MainScreen(
                     selectedRouteDetail = selectedRouteDetail,
                     highlightedStops = highlightedStops,
                     showMetroOverlay = showMetroOverlay,
+                    metroStatusFilter = metroStatusFilter,
+                    selectedMetroLine = selectedMetroLine,
                     userLocation = userLocation,
                     cameraFocusEvent = viewModel.cameraFocusEvent,
                     onVehicleClick = { vehicleId ->
@@ -651,6 +661,19 @@ fun MainScreen(
                         activeVehicleCount = filteredVehicles.size,
                         feedStatus = feedStatus
                     )
+
+                    AnimatedVisibility(
+                        visible = showMetroOverlay,
+                        enter = fadeIn(tween(180)) + expandVertically(),
+                        exit = fadeOut(tween(140)) + shrinkVertically()
+                    ) {
+                        MetroOverlayFilterBar(
+                            statusFilter = metroStatusFilter,
+                            selectedLine = selectedMetroLine,
+                            onStatusFilterSelected = viewModel::selectMetroStatusFilter,
+                            onLineSelected = viewModel::selectMetroLine
+                        )
+                    }
 
                     AnimatedVisibility(visible = gtfsSyncState is GtfsSyncState.Ready && feedStatus.isOffline) {
                         OfflineWarningBanner(

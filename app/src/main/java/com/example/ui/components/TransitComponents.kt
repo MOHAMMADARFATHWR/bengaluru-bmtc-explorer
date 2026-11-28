@@ -57,6 +57,7 @@ import androidx.compose.material.icons.filled.Route
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Subway
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -110,6 +111,7 @@ import com.example.domain.model.FeedStatus
 import com.example.domain.model.GtfsSyncState
 import com.example.domain.model.LiveVehicle
 import com.example.domain.model.MetroLineColor
+import com.example.domain.model.MetroOperationalFilter
 import com.example.domain.model.RouteDetail
 import com.example.domain.model.RouteSummary
 import com.example.domain.model.ServiceCategory
@@ -118,6 +120,7 @@ import com.example.ui.theme.BmtcAmber
 import com.example.ui.theme.BmtcCyan
 import com.example.ui.theme.BmtcNavy
 import com.example.ui.theme.DelayOrange
+import com.example.ui.theme.FeederPurple
 import com.example.ui.theme.LivePulseGreen
 import com.example.ui.theme.MetroPurple
 import com.example.ui.theme.toComposeColor
@@ -127,6 +130,7 @@ import java.util.Locale
 @Composable
 fun Bus3DAvatar(
     category: ServiceCategory,
+    metroLineColor: MetroLineColor? = null,
     size: Dp = 48.dp,
     modifier: Modifier = Modifier
 ) {
@@ -137,15 +141,18 @@ fun Bus3DAvatar(
         ServiceCategory.METRO_FEEDER,
         ServiceCategory.ALL -> R.drawable.img_avatar_bus_ordinary_1795858292708
     }
-    val ringColor = category.toComposeColor()
+    val resolvedLineColor = metroLineColor ?: MetroLineColor.PURPLE
+    val ringColor = if (category == ServiceCategory.METRO_FEEDER) FeederPurple else category.toComposeColor()
+    val innerTint = if (category == ServiceCategory.METRO_FEEDER) resolvedLineColor.toComposeColor() else ringColor
+
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
             .size(size)
             .shadow(elevation = 4.dp, shape = CircleShape, spotColor = ringColor.copy(alpha = 0.45f))
             .clip(CircleShape)
-            .border(width = 2.dp, color = ringColor.copy(alpha = 0.85f), shape = CircleShape)
-            .background(ringColor.copy(alpha = 0.1f))
+            .border(width = 2.5.dp, color = ringColor, shape = CircleShape)
+            .background(innerTint.copy(alpha = 0.16f))
     ) {
         Image(
             painter = painterResource(id = drawableRes),
@@ -157,7 +164,7 @@ fun Bus3DAvatar(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(ringColor.copy(alpha = 0.18f))
+                    .background(innerTint.copy(alpha = 0.22f))
             )
         }
     }
@@ -191,13 +198,22 @@ fun Metro3DAvatar(
 fun RouteBadgePill(
     shortName: String,
     category: ServiceCategory,
+    metroLineColor: MetroLineColor? = null,
     modifier: Modifier = Modifier
 ) {
-    val bgColor = category.toComposeColor()
+    val resolvedLineColor = metroLineColor ?: MetroLineColor.PURPLE
+    val bgColor = if (category == ServiceCategory.METRO_FEEDER) {
+        resolvedLineColor.toComposeColor()
+    } else {
+        category.toComposeColor()
+    }
+    val borderColor = if (category == ServiceCategory.METRO_FEEDER) FeederPurple else Color.Transparent
+
     Surface(
         color = bgColor,
         contentColor = Color.White,
         shape = RoundedCornerShape(8.dp),
+        border = if (borderColor != Color.Transparent) androidx.compose.foundation.BorderStroke(2.dp, borderColor) else null,
         modifier = modifier
     ) {
         Text(
@@ -564,6 +580,103 @@ fun ServiceCategoryChipRow(
                     .minimumInteractiveComponentSize()
                     .testTag("filter_chip_${category.name.lowercase()}")
             )
+        }
+    }
+}
+
+@Composable
+fun MetroOverlayFilterBar(
+    statusFilter: MetroOperationalFilter,
+    selectedLine: MetroLineColor?,
+    onStatusFilterSelected: (MetroOperationalFilter) -> Unit,
+    onLineSelected: (MetroLineColor?) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        tonalElevation = 4.dp,
+        shadowElevation = 6.dp,
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
+        modifier = modifier
+            .fillMaxWidth()
+            .widthIn(max = 580.dp)
+            .padding(horizontal = 12.dp)
+            .testTag("metro_overlay_filter_bar")
+    ) {
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            item(key = "metro_hdr_icon") {
+                Icon(
+                    imageVector = Icons.Default.Subway,
+                    contentDescription = "Namma Metro filters",
+                    tint = MetroPurple,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            items(MetroOperationalFilter.entries, key = { "mf_${it.name}" }) { filter ->
+                val selected = statusFilter == filter
+                val chipColor = when (filter) {
+                    MetroOperationalFilter.ALL -> MaterialTheme.colorScheme.primary
+                    MetroOperationalFilter.ACTIVE -> LivePulseGreen
+                    MetroOperationalFilter.IN_PROGRESS -> DelayOrange
+                }
+                FilterChip(
+                    selected = selected,
+                    onClick = { onStatusFilterSelected(filter) },
+                    label = {
+                        Text(
+                            text = filter.shortLabel,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                            )
+                        )
+                    },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = chipColor,
+                        selectedLabelColor = Color.White
+                    ),
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("map_metro_status_${filter.name.lowercase()}")
+                )
+            }
+            items(
+                items = MetroLineColor.entries.filter { it.matchesFilter(statusFilter) },
+                key = { "ml_${it.name}" }
+            ) { line ->
+                val selected = selectedLine == line
+                val lineColor = line.toComposeColor()
+                FilterChip(
+                    selected = selected,
+                    onClick = { onLineSelected(line) },
+                    label = {
+                        Text(
+                            text = line.shortName,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                            )
+                        )
+                    },
+                    leadingIcon = {
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(if (selected) Color.White else lineColor)
+                        )
+                    },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = lineColor,
+                        selectedLabelColor = Color.White
+                    ),
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("map_metro_line_${line.name.lowercase()}")
+                )
+            }
         }
     }
 }

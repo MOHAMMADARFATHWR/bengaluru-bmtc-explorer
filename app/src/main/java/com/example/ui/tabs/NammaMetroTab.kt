@@ -64,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import com.example.domain.model.BengaluruTransitReference
 import com.example.domain.model.MetroLineColor
 import com.example.domain.model.MetroLineStatus
+import com.example.domain.model.MetroOperationalFilter
 import com.example.domain.model.MetroStation
 import com.example.domain.model.MetroStationDetail
 import com.example.domain.model.RouteSummary
@@ -74,24 +75,22 @@ import com.example.ui.theme.DelayOrange
 import com.example.ui.theme.LivePulseGreen
 import com.example.ui.theme.toComposeColor
 
-private enum class MetroStationStatusFilter(val label: String) {
-    ALL("All Statuses"),
-    ACTIVE("Active Only"),
-    IN_PROGRESS("In Progress Only")
-}
-
 /**
  * Tab 4: Namma Metro — All Bengaluru Metro lines (Active: Purple, Green, Yellow, Pink elevated;
  * In Progress: Pink underground, Blue Airport/ORR, Orange Phase 3, Red Phase 3A) + interchange directory.
- * Tapping a station toggles the Metro map overlay, highlights feeder bus stops within 500m,
- * and lists connecting MF and trunk BMTC routes with live bus counts.
+ * Tapping a line or operational status filter updates the distinct MapLibre line layers instantaneously.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun NammaMetroTab(
     showMetroOverlay: Boolean,
+    metroStatusFilter: MetroOperationalFilter,
+    selectedMetroLine: MetroLineColor?,
     selectedMetroDetail: MetroStationDetail?,
     onToggleMetroOverlay: () -> Unit,
+    onStatusFilterSelected: (MetroOperationalFilter) -> Unit,
+    onLineSelected: (MetroLineColor?) -> Unit,
+    onResetMetroFilters: () -> Unit,
     onStationClick: (MetroStation) -> Unit,
     onClearStation: () -> Unit,
     onStopClick: (String) -> Unit,
@@ -180,6 +179,7 @@ fun NammaMetroTab(
                             detail.feederRoutes.forEach { route ->
                                 MetroRouteChipWithCount(
                                     route = route,
+                                    stationLine = station.line,
                                     onClick = { onRouteClick(route.routeId) }
                                 )
                             }
@@ -221,18 +221,12 @@ fun NammaMetroTab(
             }
         }
     } else {
-        var selectedLine by remember { mutableStateOf<MetroLineColor?>(null) }
-        var statusFilter by remember { mutableStateOf(MetroStationStatusFilter.ALL) }
         var interchangeOnly by remember { mutableStateOf(false) }
 
-        val stations = remember(selectedLine, statusFilter, interchangeOnly) {
+        val stations = remember(selectedMetroLine, metroStatusFilter, interchangeOnly) {
             BengaluruTransitReference.metroStations.filter { st ->
-                val matchesLine = selectedLine == null || st.line == selectedLine
-                val matchesStatus = when (statusFilter) {
-                    MetroStationStatusFilter.ALL -> true
-                    MetroStationStatusFilter.ACTIVE -> st.isOperational
-                    MetroStationStatusFilter.IN_PROGRESS -> !st.isOperational
-                }
+                val matchesLine = selectedMetroLine == null || st.line == selectedMetroLine
+                val matchesStatus = st.matchesFilter(metroStatusFilter)
                 val matchesInterchange = !interchangeOnly || st.isInterchange
                 matchesLine && matchesStatus && matchesInterchange
             }
@@ -281,34 +275,39 @@ fun NammaMetroTab(
                 .padding(horizontal = 16.dp, vertical = 2.dp)
         ) {
             FilterChip(
-                selected = selectedLine == null && !interchangeOnly && statusFilter == MetroStationStatusFilter.ALL,
+                selected = selectedMetroLine == null && !interchangeOnly && metroStatusFilter == MetroOperationalFilter.ALL,
                 onClick = {
-                    selectedLine = null
-                    statusFilter = MetroStationStatusFilter.ALL
+                    onResetMetroFilters()
                     interchangeOnly = false
                 },
                 label = { Text("All Lines (${MetroLineColor.entries.size})") },
-                modifier = Modifier.minimumInteractiveComponentSize()
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .testTag("metro_filter_all_lines")
             )
-            MetroLineColor.entries.forEach { line ->
-                val lineColor = line.toComposeColor()
-                val chipSuffix = when (line.status) {
-                    MetroLineStatus.ACTIVE -> ""
-                    MetroLineStatus.PARTIALLY_ACTIVE -> " · Part Active"
-                    MetroLineStatus.UNDER_CONSTRUCTION,
-                    MetroLineStatus.PLANNED -> " · In Progress"
+            MetroLineColor.entries
+                .filter { it.matchesFilter(metroStatusFilter) }
+                .forEach { line ->
+                    val lineColor = line.toComposeColor()
+                    val chipSuffix = when (line.status) {
+                        MetroLineStatus.ACTIVE -> ""
+                        MetroLineStatus.PARTIALLY_ACTIVE -> " · Part Active"
+                        MetroLineStatus.UNDER_CONSTRUCTION,
+                        MetroLineStatus.PLANNED -> " · In Progress"
+                    }
+                    FilterChip(
+                        selected = selectedMetroLine == line,
+                        onClick = { onLineSelected(line) },
+                        label = { Text("${line.lineName}$chipSuffix") },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = lineColor,
+                            selectedLabelColor = Color.White
+                        ),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("metro_line_chip_${line.name.lowercase()}")
+                    )
                 }
-                FilterChip(
-                    selected = selectedLine == line,
-                    onClick = { selectedLine = if (selectedLine == line) null else line },
-                    label = { Text("${line.lineName}$chipSuffix") },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = lineColor,
-                        selectedLabelColor = Color.White
-                    ),
-                    modifier = Modifier.minimumInteractiveComponentSize()
-                )
-            }
             FilterChip(
                 selected = interchangeOnly,
                 onClick = { interchangeOnly = !interchangeOnly },
@@ -324,7 +323,7 @@ fun NammaMetroTab(
             )
         }
 
-        // Operational status filter chips
+        // Operational status filter chips (synced directly with MapLibre distinct layers)
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier
@@ -332,29 +331,29 @@ fun NammaMetroTab(
                 .horizontalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 2.dp)
         ) {
-            MetroStationStatusFilter.entries.forEach { filter ->
+            MetroOperationalFilter.entries.forEach { filter ->
                 FilterChip(
-                    selected = statusFilter == filter,
-                    onClick = { statusFilter = filter },
+                    selected = metroStatusFilter == filter,
+                    onClick = { onStatusFilterSelected(filter) },
                     label = { Text(filter.label) },
                     leadingIcon = when (filter) {
-                        MetroStationStatusFilter.ALL -> null
-                        MetroStationStatusFilter.ACTIVE -> {
+                        MetroOperationalFilter.ALL -> null
+                        MetroOperationalFilter.ACTIVE -> {
                             {
                                 Icon(
                                     imageVector = Icons.Default.CheckCircle,
                                     contentDescription = null,
-                                    tint = if (statusFilter == filter) Color.White else LivePulseGreen,
+                                    tint = if (metroStatusFilter == filter) Color.White else LivePulseGreen,
                                     modifier = Modifier.size(16.dp)
                                 )
                             }
                         }
-                        MetroStationStatusFilter.IN_PROGRESS -> {
+                        MetroOperationalFilter.IN_PROGRESS -> {
                             {
                                 Icon(
                                     imageVector = Icons.Default.Construction,
                                     contentDescription = null,
-                                    tint = if (statusFilter == filter) Color.White else DelayOrange,
+                                    tint = if (metroStatusFilter == filter) Color.White else DelayOrange,
                                     modifier = Modifier.size(16.dp)
                                 )
                             }
@@ -362,24 +361,25 @@ fun NammaMetroTab(
                     },
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = when (filter) {
-                            MetroStationStatusFilter.ACTIVE -> LivePulseGreen
-                            MetroStationStatusFilter.IN_PROGRESS -> DelayOrange
-                            MetroStationStatusFilter.ALL -> MaterialTheme.colorScheme.primary
+                            MetroOperationalFilter.ACTIVE -> LivePulseGreen
+                            MetroOperationalFilter.IN_PROGRESS -> DelayOrange
+                            MetroOperationalFilter.ALL -> MaterialTheme.colorScheme.primary
                         },
                         selectedLabelColor = Color.White
                     ),
-                    modifier = Modifier.minimumInteractiveComponentSize()
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("metro_status_chip_${filter.name.lowercase()}")
                 )
             }
         }
 
         // Line status cards carousel or focused line summary banner
-        if (selectedLine != null) {
-            val line = selectedLine!!
+        if (selectedMetroLine != null) {
             LineStatusSummaryCard(
-                line = line,
+                line = selectedMetroLine,
                 isSelected = true,
-                onClick = { selectedLine = null },
+                onClick = { onLineSelected(null) },
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 4.dp)
@@ -392,14 +392,16 @@ fun NammaMetroTab(
                     .horizontalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp, vertical = 4.dp)
             ) {
-                MetroLineColor.entries.forEach { line ->
-                    LineStatusSummaryCard(
-                        line = line,
-                        isSelected = false,
-                        onClick = { selectedLine = line },
-                        modifier = Modifier.widthIn(min = 215.dp, max = 250.dp)
-                    )
-                }
+                MetroLineColor.entries
+                    .filter { it.matchesFilter(metroStatusFilter) }
+                    .forEach { line ->
+                        LineStatusSummaryCard(
+                            line = line,
+                            isSelected = false,
+                            onClick = { onLineSelected(line) },
+                            modifier = Modifier.widthIn(min = 215.dp, max = 250.dp)
+                        )
+                    }
             }
         }
 
@@ -607,6 +609,7 @@ private fun StationOperationalBadge(isOperational: Boolean) {
 @Composable
 private fun MetroRouteChipWithCount(
     route: RouteSummary,
+    stationLine: MetroLineColor? = null,
     onClick: () -> Unit
 ) {
     Surface(
@@ -622,7 +625,8 @@ private fun MetroRouteChipWithCount(
         ) {
             RouteBadgePill(
                 shortName = route.shortName,
-                category = route.category
+                category = route.category,
+                metroLineColor = stationLine
             )
             if (route.activeBusCount > 0) {
                 Spacer(Modifier.width(6.dp))

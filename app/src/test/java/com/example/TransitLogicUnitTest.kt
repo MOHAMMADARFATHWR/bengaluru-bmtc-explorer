@@ -150,5 +150,17 @@ class TransitLogicUnitTest {
             val segs = segments.filter { it.line == line }
             assertTrue("$line should have in-progress segments", segs.isNotEmpty() && segs.none { it.isOperational })
         }
+
+        // Distinct MapLibre layer/source IDs per Metro line
+        assertEquals(7, lines.map { it.activeLayerId }.toSet().size)
+        assertEquals(7, lines.map { it.inProgressLayerId }.toSet().size)
+        assertEquals(7, BengaluruTransitReference.metroLineCatalog.size)
+
+        // Operational status filter behavior across Purple, Green, Yellow, Pink, Blue
+        assertTrue(com.example.domain.model.MetroLineColor.PURPLE.matchesFilter(com.example.domain.model.MetroOperationalFilter.ACTIVE))
+        assertTrue(com.example.domain.model.MetroLineColor.PINK.matchesFilter(com.example.domain.model.MetroOperationalFilter.ACTIVE))
+        assertTrue(com.example.domain.model.MetroLineColor.PINK.matchesFilter(com.example.domain.model.MetroOperationalFilter.IN_PROGRESS))
+        assertTrue(!com.example.domain.model.MetroLineColor.BLUE.matchesFilter(com.example.domain.model.MetroOperationalFilter.ACTIVE))
+        assertTrue(com.example.domain.model.MetroLineColor.BLUE.matchesFilter(com.example.domain.model.MetroOperationalFilter.IN_PROGRESS))
     }
 }

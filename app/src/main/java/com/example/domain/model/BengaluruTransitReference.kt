@@ -180,6 +180,19 @@ object BengaluruTransitReference {
         }
     }
 
+    val metroLineCatalog: List<MetroLineInfo> by lazy {
+        MetroLineColor.entries.map { line ->
+            val lineStations = metroStations.filter { it.line == line }
+            val lineSegs = metroLineSegments.filter { it.line == line }
+            MetroLineInfo(
+                line = line,
+                stations = lineStations,
+                activeSegments = lineSegs.filter { it.isOperational }.map { it.points },
+                inProgressSegments = lineSegs.filter { !it.isOperational }.map { it.points }
+            )
+        }
+    }
+
     val majorTermini: List<TerminusInfo> = listOf(
         TerminusInfo(
             id = "majestic",
