@@ -1,8 +1,17 @@
 package com.example.ui.tabs
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -14,13 +23,18 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Construction
 import androidx.compose.material.icons.filled.Subway
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.Card
@@ -49,17 +63,26 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.domain.model.BengaluruTransitReference
 import com.example.domain.model.MetroLineColor
+import com.example.domain.model.MetroLineStatus
 import com.example.domain.model.MetroStation
 import com.example.domain.model.MetroStationDetail
 import com.example.domain.model.RouteSummary
 import com.example.ui.components.LivePulseDot
 import com.example.ui.components.Metro3DAvatar
 import com.example.ui.components.RouteBadgePill
+import com.example.ui.theme.DelayOrange
 import com.example.ui.theme.LivePulseGreen
 import com.example.ui.theme.toComposeColor
 
+private enum class MetroStationStatusFilter(val label: String) {
+    ALL("All Statuses"),
+    ACTIVE("Active Only"),
+    IN_PROGRESS("In Progress Only")
+}
+
 /**
- * Tab 4: Namma Metro — Purple, Green, and Yellow lines + interchange stations directory.
+ * Tab 4: Namma Metro — All Bengaluru Metro lines (Active: Purple, Green, Yellow, Pink elevated;
+ * In Progress: Pink underground, Blue Airport/ORR, Orange Phase 3, Red Phase 3A) + interchange directory.
  * Tapping a station toggles the Metro map overlay, highlights feeder bus stops within 500m,
  * and lists connecting MF and trunk BMTC routes with live bus counts.
  */
@@ -75,8 +98,23 @@ fun NammaMetroTab(
     onRouteClick: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    if (selectedMetroDetail != null) {
-        Column(modifier = modifier.fillMaxSize()) {
+    AnimatedContent(
+        targetState = selectedMetroDetail,
+        transitionSpec = {
+            if (targetState != null) {
+                (fadeIn(tween(180)) + slideInHorizontally(tween(220)) { it / 6 }) togetherWith
+                    (fadeOut(tween(130)) + slideOutHorizontally(tween(150)) { -it / 8 })
+            } else {
+                (fadeIn(tween(180)) + slideInHorizontally(tween(220)) { -it / 6 }) togetherWith
+                    (fadeOut(tween(130)) + slideOutHorizontally(tween(150)) { it / 8 })
+            }
+        },
+        label = "metro_tab_detail_transition",
+        modifier = modifier.fillMaxSize()
+    ) { detail ->
+    if (detail != null) {
+        val station = detail.station
+        Column(modifier = Modifier.fillMaxSize()) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
@@ -93,21 +131,30 @@ fun NammaMetroTab(
                     )
                 }
                 Metro3DAvatar(
-                    line = selectedMetroDetail.station.line,
+                    line = station.line,
                     size = 44.dp
                 )
                 Spacer(Modifier.width(10.dp))
                 Column(modifier = Modifier.weight(1f)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = station.name,
+                            style = MaterialTheme.typography.titleLarge,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        StationOperationalBadge(isOperational = station.isOperational)
+                    }
                     Text(
-                        text = selectedMetroDetail.station.name,
-                        style = MaterialTheme.typography.titleLarge,
+                        text = "${station.line.lineName} (${station.line.status.label}) · Feeder Stops & Live Routes",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = "${selectedMetroDetail.station.line.lineName} · Feeder Stops & Live Routes",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -119,10 +166,10 @@ fun NammaMetroTab(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.fillMaxSize()
             ) {
-                if (selectedMetroDetail.feederRoutes.isNotEmpty()) {
+                if (detail.feederRoutes.isNotEmpty()) {
                     item(key = "mf_routes_hdr") {
                         Text(
-                            text = "Metro Feeder (MF) Routes (${selectedMetroDetail.feederRoutes.size})",
+                            text = "Metro Feeder (MF) Routes (${detail.feederRoutes.size})",
                             style = MaterialTheme.typography.titleSmall
                         )
                         Spacer(Modifier.height(6.dp))
@@ -130,7 +177,7 @@ fun NammaMetroTab(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            selectedMetroDetail.feederRoutes.forEach { route ->
+                            detail.feederRoutes.forEach { route ->
                                 MetroRouteChipWithCount(
                                     route = route,
                                     onClick = { onRouteClick(route.routeId) }
@@ -140,10 +187,10 @@ fun NammaMetroTab(
                     }
                 }
 
-                if (selectedMetroDetail.trunkRoutes.isNotEmpty()) {
+                if (detail.trunkRoutes.isNotEmpty()) {
                     item(key = "trunk_routes_hdr") {
                         Text(
-                            text = "Connecting Trunk BMTC Routes (${selectedMetroDetail.trunkRoutes.size})",
+                            text = "Connecting Trunk BMTC Routes (${detail.trunkRoutes.size})",
                             style = MaterialTheme.typography.titleSmall
                         )
                         Spacer(Modifier.height(6.dp))
@@ -151,7 +198,7 @@ fun NammaMetroTab(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            selectedMetroDetail.trunkRoutes.take(36).forEach { route ->
+                            detail.trunkRoutes.take(36).forEach { route ->
                                 MetroRouteChipWithCount(
                                     route = route,
                                     onClick = { onRouteClick(route.routeId) }
@@ -163,29 +210,35 @@ fun NammaMetroTab(
 
                 item(key = "nearby_feeder_stops_hdr") {
                     Text(
-                        text = "Nearby Bus Stops within 500m (${selectedMetroDetail.nearbyStops.size})",
+                        text = "Nearby Bus Stops within 500m (${detail.nearbyStops.size})",
                         style = MaterialTheme.typography.titleSmall
                     )
                 }
 
-                items(selectedMetroDetail.nearbyStops, key = { it.stopId }) { stop ->
+                items(detail.nearbyStops, key = { it.stopId }) { stop ->
                     StopCard(stop = stop, onClick = { onStopClick(stop.stopId) })
                 }
             }
         }
-        return
-    }
+    } else {
+        var selectedLine by remember { mutableStateOf<MetroLineColor?>(null) }
+        var statusFilter by remember { mutableStateOf(MetroStationStatusFilter.ALL) }
+        var interchangeOnly by remember { mutableStateOf(false) }
 
-    var selectedLine by remember { mutableStateOf<MetroLineColor?>(null) }
-    var interchangeOnly by remember { mutableStateOf(false) }
-    val stations = remember(selectedLine, interchangeOnly) {
-        BengaluruTransitReference.metroStations.filter { st ->
-            (selectedLine == null || st.line == selectedLine) &&
-                (!interchangeOnly || st.isInterchange)
+        val stations = remember(selectedLine, statusFilter, interchangeOnly) {
+            BengaluruTransitReference.metroStations.filter { st ->
+                val matchesLine = selectedLine == null || st.line == selectedLine
+                val matchesStatus = when (statusFilter) {
+                    MetroStationStatusFilter.ALL -> true
+                    MetroStationStatusFilter.ACTIVE -> st.isOperational
+                    MetroStationStatusFilter.IN_PROGRESS -> !st.isOperational
+                }
+                val matchesInterchange = !interchangeOnly || st.isInterchange
+                matchesLine && matchesStatus && matchesInterchange
+            }
         }
-    }
 
-    Column(modifier = modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize()) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -193,17 +246,24 @@ fun NammaMetroTab(
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 4.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                 Icon(
                     imageVector = Icons.Default.Subway,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary
                 )
                 Spacer(Modifier.width(8.dp))
-                Text(
-                    text = "Show Metro Overlay on Map",
-                    style = MaterialTheme.typography.titleSmall
-                )
+                Column {
+                    Text(
+                        text = "Show Metro Overlay on Map",
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                    Text(
+                        text = "Solid lines = Active · Dashed lines = In Progress",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
             Switch(
                 checked = showMetroOverlay,
@@ -212,28 +272,36 @@ fun NammaMetroTab(
             )
         }
 
+        // Line filter chips (All + Purple, Green, Yellow, Pink, Blue, Orange, Red + Interchanges)
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 4.dp)
+                .padding(horizontal = 16.dp, vertical = 2.dp)
         ) {
             FilterChip(
-                selected = selectedLine == null && !interchangeOnly,
+                selected = selectedLine == null && !interchangeOnly && statusFilter == MetroStationStatusFilter.ALL,
                 onClick = {
                     selectedLine = null
+                    statusFilter = MetroStationStatusFilter.ALL
                     interchangeOnly = false
                 },
-                label = { Text("All Lines") },
+                label = { Text("All Lines (${MetroLineColor.entries.size})") },
                 modifier = Modifier.minimumInteractiveComponentSize()
             )
             MetroLineColor.entries.forEach { line ->
                 val lineColor = line.toComposeColor()
+                val chipSuffix = when (line.status) {
+                    MetroLineStatus.ACTIVE -> ""
+                    MetroLineStatus.PARTIALLY_ACTIVE -> " · Part Active"
+                    MetroLineStatus.UNDER_CONSTRUCTION,
+                    MetroLineStatus.PLANNED -> " · In Progress"
+                }
                 FilterChip(
                     selected = selectedLine == line,
                     onClick = { selectedLine = if (selectedLine == line) null else line },
-                    label = { Text(line.lineName) },
+                    label = { Text("${line.lineName}$chipSuffix") },
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = lineColor,
                         selectedLabelColor = Color.White
@@ -254,6 +322,85 @@ fun NammaMetroTab(
                 },
                 modifier = Modifier.minimumInteractiveComponentSize()
             )
+        }
+
+        // Operational status filter chips
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 2.dp)
+        ) {
+            MetroStationStatusFilter.entries.forEach { filter ->
+                FilterChip(
+                    selected = statusFilter == filter,
+                    onClick = { statusFilter = filter },
+                    label = { Text(filter.label) },
+                    leadingIcon = when (filter) {
+                        MetroStationStatusFilter.ALL -> null
+                        MetroStationStatusFilter.ACTIVE -> {
+                            {
+                                Icon(
+                                    imageVector = Icons.Default.CheckCircle,
+                                    contentDescription = null,
+                                    tint = if (statusFilter == filter) Color.White else LivePulseGreen,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+                        MetroStationStatusFilter.IN_PROGRESS -> {
+                            {
+                                Icon(
+                                    imageVector = Icons.Default.Construction,
+                                    contentDescription = null,
+                                    tint = if (statusFilter == filter) Color.White else DelayOrange,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+                    },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = when (filter) {
+                            MetroStationStatusFilter.ACTIVE -> LivePulseGreen
+                            MetroStationStatusFilter.IN_PROGRESS -> DelayOrange
+                            MetroStationStatusFilter.ALL -> MaterialTheme.colorScheme.primary
+                        },
+                        selectedLabelColor = Color.White
+                    ),
+                    modifier = Modifier.minimumInteractiveComponentSize()
+                )
+            }
+        }
+
+        // Line status cards carousel or focused line summary banner
+        if (selectedLine != null) {
+            val line = selectedLine!!
+            LineStatusSummaryCard(
+                line = line,
+                isSelected = true,
+                onClick = { selectedLine = null },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp)
+            )
+        } else {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 4.dp)
+            ) {
+                MetroLineColor.entries.forEach { line ->
+                    LineStatusSummaryCard(
+                        line = line,
+                        isSelected = false,
+                        onClick = { selectedLine = line },
+                        modifier = Modifier.widthIn(min = 215.dp, max = 250.dp)
+                    )
+                }
+            }
         }
 
         LazyColumn(
@@ -279,7 +426,7 @@ fun NammaMetroTab(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 58.dp)
+                            .heightIn(min = 60.dp)
                             .padding(horizontal = 12.dp, vertical = 10.dp)
                     ) {
                         Metro3DAvatar(
@@ -294,13 +441,24 @@ fun NammaMetroTab(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
-                            Text(
-                                text = station.line.lineName +
-                                    if (station.isInterchange) " · Interchange" else "",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = lineColor
-                            )
+                            Spacer(Modifier.height(2.dp))
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = station.line.lineName +
+                                        if (station.isInterchange) " · Interchange" else "",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = lineColor,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false)
+                                )
+                                StationOperationalBadge(isOperational = station.isOperational)
+                            }
                         }
+                        Spacer(Modifier.width(8.dp))
                         Surface(
                             color = MaterialTheme.colorScheme.surface,
                             shape = RoundedCornerShape(8.dp)
@@ -315,6 +473,133 @@ fun NammaMetroTab(
                     }
                 }
             }
+        }
+    }
+    }
+    }
+}
+
+@Composable
+private fun LineStatusSummaryCard(
+    line: MetroLineColor,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val lineColor = line.toComposeColor()
+    val lineStations = remember(line) {
+        BengaluruTransitReference.metroStations.filter { it.line == line }
+    }
+    val activeCount = remember(lineStations) { lineStations.count { it.isOperational } }
+    val inProgressCount = lineStations.size - activeCount
+
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = if (isSelected) {
+            lineColor.copy(alpha = 0.12f)
+        } else {
+            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
+        },
+        border = BorderStroke(
+            width = if (isSelected) 1.5.dp else 1.dp,
+            color = lineColor.copy(alpha = if (isSelected) 0.7f else 0.35f)
+        ),
+        modifier = modifier.clickable(onClick = onClick)
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                if (line.status.isOperational) {
+                    LivePulseDot(color = lineColor, size = 8.dp)
+                } else {
+                    Surface(
+                        shape = CircleShape,
+                        color = lineColor,
+                        modifier = Modifier.size(9.dp)
+                    ) {}
+                }
+                Text(
+                    text = line.lineName,
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                    color = lineColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                LineStatusBadge(status = line.status)
+            }
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = line.corridor,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(3.dp))
+            val countText = when {
+                activeCount > 0 && inProgressCount > 0 -> "$activeCount Active · $inProgressCount In Progress"
+                activeCount > 0 -> "$activeCount Active Stations"
+                else -> "$inProgressCount Stations Planned / Under Construction"
+            }
+            Text(
+                text = countText,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun LineStatusBadge(status: MetroLineStatus) {
+    val badgeColor = when (status) {
+        MetroLineStatus.ACTIVE -> LivePulseGreen
+        MetroLineStatus.PARTIALLY_ACTIVE -> DelayOrange
+        MetroLineStatus.UNDER_CONSTRUCTION -> DelayOrange
+        MetroLineStatus.PLANNED -> MaterialTheme.colorScheme.secondary
+    }
+    val shortText = when (status) {
+        MetroLineStatus.ACTIVE -> "Active"
+        MetroLineStatus.PARTIALLY_ACTIVE -> "Part Active"
+        MetroLineStatus.UNDER_CONSTRUCTION -> "In Progress"
+        MetroLineStatus.PLANNED -> "Phase 3A"
+    }
+    Surface(
+        shape = RoundedCornerShape(6.dp),
+        color = badgeColor.copy(alpha = 0.16f)
+    ) {
+        Text(
+            text = shortText,
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+            color = badgeColor,
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+        )
+    }
+}
+
+@Composable
+private fun StationOperationalBadge(isOperational: Boolean) {
+    val color = if (isOperational) LivePulseGreen else DelayOrange
+    val label = if (isOperational) "Active" else "In Progress"
+    Surface(
+        shape = RoundedCornerShape(6.dp),
+        color = color.copy(alpha = 0.15f)
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                color = color,
+                maxLines = 1
+            )
         }
     }
 }

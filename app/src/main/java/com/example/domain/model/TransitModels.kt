@@ -174,10 +174,61 @@ data class StopDetail(
     val arrivals: List<StopArrival>
 )
 
-enum class MetroLineColor(val lineName: String, val colorHex: String) {
-    PURPLE("Purple Line", "#7B1FA2"),
-    GREEN("Green Line", "#2E7D32"),
-    YELLOW("Yellow Line", "#F9A825")
+enum class MetroLineStatus(val label: String, val isOperational: Boolean) {
+    ACTIVE("Active", true),
+    PARTIALLY_ACTIVE("Partially Active · In Progress", true),
+    UNDER_CONSTRUCTION("In Progress · Under Construction", false),
+    PLANNED("In Progress · Phase 3A", false)
+}
+
+enum class MetroLineColor(
+    val lineName: String,
+    val colorHex: String,
+    val corridor: String,
+    val status: MetroLineStatus
+) {
+    PURPLE(
+        lineName = "Purple Line",
+        colorHex = "#7B1FA2",
+        corridor = "Whitefield (Kadugodi) ↔ Challaghatta",
+        status = MetroLineStatus.ACTIVE
+    ),
+    GREEN(
+        lineName = "Green Line",
+        colorHex = "#2E7D32",
+        corridor = "Madavara (BIEC) ↔ Silk Institute",
+        status = MetroLineStatus.ACTIVE
+    ),
+    YELLOW(
+        lineName = "Yellow Line",
+        colorHex = "#F9A825",
+        corridor = "RV Road ↔ Bommasandra",
+        status = MetroLineStatus.ACTIVE
+    ),
+    PINK(
+        lineName = "Pink Line",
+        colorHex = "#EC407A",
+        corridor = "Kalena Agrahara ↔ Nagawara",
+        status = MetroLineStatus.PARTIALLY_ACTIVE
+    ),
+    BLUE(
+        lineName = "Blue Line",
+        colorHex = "#0288D1",
+        corridor = "Central Silk Board ↔ KR Pura ↔ Airport (KIA)",
+        status = MetroLineStatus.UNDER_CONSTRUCTION
+    ),
+    ORANGE(
+        lineName = "Orange Line",
+        colorHex = "#FB8C00",
+        corridor = "JP Nagar 4th Phase ↔ Kempapura (Phase 3)",
+        status = MetroLineStatus.UNDER_CONSTRUCTION
+    ),
+    RED(
+        lineName = "Red Line",
+        colorHex = "#D32F2F",
+        corridor = "Hebbal ↔ Sarjapur (Phase 3A)",
+        status = MetroLineStatus.PLANNED
+    )
 }
 
 @Immutable
@@ -187,7 +238,8 @@ data class MetroStation(
     val line: MetroLineColor,
     val lat: Double,
     val lng: Double,
-    val isInterchange: Boolean = false
+    val isInterchange: Boolean = false,
+    val isOperational: Boolean = line.status == MetroLineStatus.ACTIVE
 )
 
 @Immutable

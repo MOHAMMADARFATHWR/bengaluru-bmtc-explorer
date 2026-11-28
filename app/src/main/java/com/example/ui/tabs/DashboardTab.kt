@@ -1,5 +1,9 @@
 package com.example.ui.tabs
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateIntAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -31,6 +35,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -83,6 +88,16 @@ fun DashboardTab(
         else -> DelayOrange
     }
     val numberFmt = NumberFormat.getIntegerInstance(Locale.US)
+    val animatedActiveBuses by animateIntAsState(
+        targetValue = analytics.totalActiveBuses,
+        animationSpec = tween(durationMillis = 500, easing = FastOutSlowInEasing),
+        label = "kpi_active_buses"
+    )
+    val animatedActiveRoutes by animateIntAsState(
+        targetValue = analytics.activeRoutesCount,
+        animationSpec = tween(durationMillis = 500, easing = FastOutSlowInEasing),
+        label = "kpi_active_routes"
+    )
 
     LazyColumn(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
@@ -99,14 +114,14 @@ fun DashboardTab(
             ) {
                 KpiCard(
                     label = "Active Buses",
-                    value = numberFmt.format(analytics.totalActiveBuses),
+                    value = numberFmt.format(animatedActiveBuses),
                     subtitle = String.format(Locale.US, "%.0f km/h avg", analytics.averageSpeedKmh),
                     accentColor = LivePulseGreen,
                     modifier = Modifier.weight(1f)
                 )
                 KpiCard(
                     label = "Active Routes",
-                    value = numberFmt.format(analytics.activeRoutesCount),
+                    value = numberFmt.format(animatedActiveRoutes),
                     subtitle = "Live now",
                     accentColor = OrdinaryBlue,
                     modifier = Modifier.weight(1f)
@@ -240,11 +255,17 @@ fun DashboardTab(
                             analytics.vayuVajraCount to VayuTeal,
                             analytics.metroFeederCount to FeederPurple
                         )
-                        segments.forEach { (count, color) ->
+                        segments.forEachIndexed { idx, (count, color) ->
+                            val targetWeight = count.toFloat().coerceAtLeast(0.001f)
+                            val animatedWeight by animateFloatAsState(
+                                targetValue = targetWeight,
+                                animationSpec = tween(durationMillis = 550, easing = FastOutSlowInEasing),
+                                label = "bar_seg_$idx"
+                            )
                             if (count > 0) {
                                 Box(
                                     modifier = Modifier
-                                        .weight(count.toFloat())
+                                        .weight(animatedWeight)
                                         .fillMaxHeight()
                                         .background(color)
                                 )

@@ -8,9 +8,21 @@ import android.content.pm.PackageManager
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -452,109 +464,127 @@ fun MainScreen(
 
                     Spacer(Modifier.height(4.dp))
 
-                    when (activeTab) {
-                        ExplorerTab.BUS_ROUTES -> BusRoutesTab(
-                            routes = routeList,
-                            searchQuery = searchQuery,
-                            selectedCategory = selectedCategory,
-                            selectedRouteDetail = selectedRouteDetail,
-                            onSearchQueryChange = viewModel::updateSearchQuery,
-                            onCategorySelected = viewModel::selectCategory,
-                            onResetFilters = viewModel::resetAllFiltersAndSelection,
-                            onRouteClick = { routeId ->
-                                viewModel.onRouteSelected(routeId)
-                                scope.launch { sheetState.partialExpand() }
-                            },
-                            onClearRoute = viewModel::clearActiveSelection,
-                            onStopClick = { stopId ->
-                                viewModel.onStopSelected(stopId)
-                                viewModel.selectTab(ExplorerTab.BUS_STOPS)
-                            },
-                            onVehicleClick = { vehicleId ->
-                                viewModel.onVehicleTapped(vehicleId)
-                                scope.launch { sheetState.partialExpand() }
-                            }
-                        )
+                    AnimatedContent(
+                        targetState = activeTab,
+                        transitionSpec = {
+                            val forward = targetState.ordinal >= initialState.ordinal
+                            val enter = fadeIn(tween(180)) + slideInHorizontally(
+                                animationSpec = tween(220),
+                                initialOffsetX = { if (forward) it / 8 else -it / 8 }
+                            )
+                            val exit = fadeOut(tween(130)) + slideOutHorizontally(
+                                animationSpec = tween(160),
+                                targetOffsetX = { if (forward) -it / 10 else it / 10 }
+                            )
+                            enter togetherWith exit
+                        },
+                        label = "bottom_sheet_tab_content",
+                        modifier = Modifier.weight(1f)
+                    ) { currentTab ->
+                        when (currentTab) {
+                            ExplorerTab.BUS_ROUTES -> BusRoutesTab(
+                                routes = routeList,
+                                searchQuery = searchQuery,
+                                selectedCategory = selectedCategory,
+                                selectedRouteDetail = selectedRouteDetail,
+                                onSearchQueryChange = viewModel::updateSearchQuery,
+                                onCategorySelected = viewModel::selectCategory,
+                                onResetFilters = viewModel::resetAllFiltersAndSelection,
+                                onRouteClick = { routeId ->
+                                    viewModel.onRouteSelected(routeId)
+                                    scope.launch { sheetState.partialExpand() }
+                                },
+                                onClearRoute = viewModel::clearActiveSelection,
+                                onStopClick = { stopId ->
+                                    viewModel.onStopSelected(stopId)
+                                    viewModel.selectTab(ExplorerTab.BUS_STOPS)
+                                },
+                                onVehicleClick = { vehicleId ->
+                                    viewModel.onVehicleTapped(vehicleId)
+                                    scope.launch { sheetState.partialExpand() }
+                                }
+                            )
 
-                        ExplorerTab.ROUTE_NUMBERS -> RouteNumbersTab(
-                            groupedRoutes = groupedRouteNumbers,
-                            selectedRouteDetail = selectedRouteDetail,
-                            onRouteClick = viewModel::onRouteSelected,
-                            onClearRoute = viewModel::clearActiveSelection,
-                            onStopClick = { stopId ->
-                                viewModel.onStopSelected(stopId)
-                                viewModel.selectTab(ExplorerTab.BUS_STOPS)
-                            },
-                            onVehicleClick = { vehicleId ->
-                                viewModel.onVehicleTapped(vehicleId)
-                                scope.launch { sheetState.partialExpand() }
-                            },
-                            onResetFilters = viewModel::resetAllFiltersAndSelection
-                        )
+                            ExplorerTab.ROUTE_NUMBERS -> RouteNumbersTab(
+                                groupedRoutes = groupedRouteNumbers,
+                                selectedRouteDetail = selectedRouteDetail,
+                                onRouteClick = viewModel::onRouteSelected,
+                                onClearRoute = viewModel::clearActiveSelection,
+                                onStopClick = { stopId ->
+                                    viewModel.onStopSelected(stopId)
+                                    viewModel.selectTab(ExplorerTab.BUS_STOPS)
+                                },
+                                onVehicleClick = { vehicleId ->
+                                    viewModel.onVehicleTapped(vehicleId)
+                                    scope.launch { sheetState.partialExpand() }
+                                },
+                                onResetFilters = viewModel::resetAllFiltersAndSelection
+                            )
 
-                        ExplorerTab.BUS_STOPS -> BusStopsTab(
-                            stops = nearbyStops,
-                            searchQuery = searchQuery,
-                            stopsViewMode = stopsViewMode,
-                            selectedStopDetail = selectedStopDetail,
-                            hasLocationPermission = hasLocationPermission,
-                            onSearchQueryChange = viewModel::updateSearchQuery,
-                            onStopsViewModeChange = viewModel::setStopsViewMode,
-                            onRequestLocationPermission = requestLocation,
-                            onResetFilters = viewModel::resetAllFiltersAndSelection,
-                            onStopClick = { stopId -> viewModel.onStopSelected(stopId) },
-                            onClearStop = viewModel::clearStopSelection,
-                            onRouteClick = { routeId ->
-                                viewModel.onRouteSelected(routeId)
-                                viewModel.selectTab(ExplorerTab.BUS_ROUTES)
-                                scope.launch { sheetState.partialExpand() }
-                            }
-                        )
+                            ExplorerTab.BUS_STOPS -> BusStopsTab(
+                                stops = nearbyStops,
+                                searchQuery = searchQuery,
+                                stopsViewMode = stopsViewMode,
+                                selectedStopDetail = selectedStopDetail,
+                                hasLocationPermission = hasLocationPermission,
+                                onSearchQueryChange = viewModel::updateSearchQuery,
+                                onStopsViewModeChange = viewModel::setStopsViewMode,
+                                onRequestLocationPermission = requestLocation,
+                                onResetFilters = viewModel::resetAllFiltersAndSelection,
+                                onStopClick = { stopId -> viewModel.onStopSelected(stopId) },
+                                onClearStop = viewModel::clearStopSelection,
+                                onRouteClick = { routeId ->
+                                    viewModel.onRouteSelected(routeId)
+                                    viewModel.selectTab(ExplorerTab.BUS_ROUTES)
+                                    scope.launch { sheetState.partialExpand() }
+                                }
+                            )
 
-                        ExplorerTab.NAMMA_METRO -> NammaMetroTab(
-                            showMetroOverlay = showMetroOverlay,
-                            selectedMetroDetail = selectedMetroDetail,
-                            onToggleMetroOverlay = viewModel::toggleMetroOverlay,
-                            onStationClick = viewModel::onMetroStationSelected,
-                            onClearStation = viewModel::clearMetroSelection,
-                            onStopClick = { stopId ->
-                                viewModel.onStopSelected(stopId)
-                                viewModel.selectTab(ExplorerTab.BUS_STOPS)
-                            },
-                            onRouteClick = { routeId ->
-                                viewModel.onRouteSelected(routeId)
-                                viewModel.selectTab(ExplorerTab.BUS_ROUTES)
-                                scope.launch { sheetState.partialExpand() }
-                            }
-                        )
+                            ExplorerTab.NAMMA_METRO -> NammaMetroTab(
+                                showMetroOverlay = showMetroOverlay,
+                                selectedMetroDetail = selectedMetroDetail,
+                                onToggleMetroOverlay = viewModel::toggleMetroOverlay,
+                                onStationClick = viewModel::onMetroStationSelected,
+                                onClearStation = viewModel::clearMetroSelection,
+                                onStopClick = { stopId ->
+                                    viewModel.onStopSelected(stopId)
+                                    viewModel.selectTab(ExplorerTab.BUS_STOPS)
+                                },
+                                onRouteClick = { routeId ->
+                                    viewModel.onRouteSelected(routeId)
+                                    viewModel.selectTab(ExplorerTab.BUS_ROUTES)
+                                    scope.launch { sheetState.partialExpand() }
+                                }
+                            )
 
-                        ExplorerTab.TERMINI -> TerminiTab(
-                            termini = terminiSummaries,
-                            selectedTerminus = selectedTerminus,
-                            onTerminusClick = viewModel::onTerminusSelected,
-                            onClearTerminus = viewModel::clearTerminusSelection,
-                            onRouteClick = { routeId ->
-                                viewModel.onRouteSelected(routeId)
-                                viewModel.selectTab(ExplorerTab.BUS_ROUTES)
-                                scope.launch { sheetState.partialExpand() }
-                            },
-                            onVehicleClick = { vehicleId ->
-                                viewModel.onVehicleTapped(vehicleId)
-                                scope.launch { sheetState.partialExpand() }
-                            }
-                        )
+                            ExplorerTab.TERMINI -> TerminiTab(
+                                termini = terminiSummaries,
+                                selectedTerminus = selectedTerminus,
+                                onTerminusClick = viewModel::onTerminusSelected,
+                                onClearTerminus = viewModel::clearTerminusSelection,
+                                onRouteClick = { routeId ->
+                                    viewModel.onRouteSelected(routeId)
+                                    viewModel.selectTab(ExplorerTab.BUS_ROUTES)
+                                    scope.launch { sheetState.partialExpand() }
+                                },
+                                onVehicleClick = { vehicleId ->
+                                    viewModel.onVehicleTapped(vehicleId)
+                                    scope.launch { sheetState.partialExpand() }
+                                }
+                            )
 
-                        ExplorerTab.DASHBOARD -> DashboardTab(
-                            analytics = fleetAnalytics,
-                            isRefreshing = isRefreshingLive,
-                            onRefreshLive = viewModel::refreshLiveNow,
-                            onResyncGtfs = viewModel::retryGtfsDownload,
-                            onRouteClick = { routeId ->
-                                viewModel.onRouteSelected(routeId)
-                                viewModel.selectTab(ExplorerTab.BUS_ROUTES)
-                                scope.launch { sheetState.partialExpand() }
-                            }
-                        )
+                            ExplorerTab.DASHBOARD -> DashboardTab(
+                                analytics = fleetAnalytics,
+                                isRefreshing = isRefreshingLive,
+                                onRefreshLive = viewModel::refreshLiveNow,
+                                onResyncGtfs = viewModel::retryGtfsDownload,
+                                onRouteClick = { routeId ->
+                                    viewModel.onRouteSelected(routeId)
+                                    viewModel.selectTab(ExplorerTab.BUS_ROUTES)
+                                    scope.launch { sheetState.partialExpand() }
+                                }
+                            )
+                        }
                     }
                 }
             }
@@ -629,32 +659,38 @@ fun MainScreen(
                         )
                     }
 
-                    if (selectedRouteDetail != null) {
-                        Surface(
-                            color = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary,
-                            shape = RoundedCornerShape(999.dp),
-                            shadowElevation = 4.dp,
-                            onClick = viewModel::clearActiveSelection,
-                            modifier = Modifier
-                                .heightIn(min = 44.dp)
-                                .padding(horizontal = 16.dp)
-                                .testTag("clear_route_filter_pill")
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                    AnimatedVisibility(
+                        visible = selectedRouteDetail != null,
+                        enter = fadeIn(tween(180)) + expandVertically(),
+                        exit = fadeOut(tween(140)) + shrinkVertically()
+                    ) {
+                        selectedRouteDetail?.let { detail ->
+                            Surface(
+                                color = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary,
+                                shape = RoundedCornerShape(999.dp),
+                                shadowElevation = 4.dp,
+                                onClick = viewModel::clearActiveSelection,
+                                modifier = Modifier
+                                    .heightIn(min = 44.dp)
+                                    .padding(horizontal = 16.dp)
+                                    .testTag("clear_route_filter_pill")
                             ) {
-                                Text(
-                                    text = "Route ${selectedRouteDetail!!.route.shortName} · ${selectedRouteDetail!!.activeVehicles.size} live",
-                                    style = MaterialTheme.typography.labelMedium
-                                )
-                                Spacer(Modifier.width(6.dp))
-                                Icon(
-                                    imageVector = Icons.Default.Close,
-                                    contentDescription = "Clear route filter",
-                                    modifier = Modifier.size(16.dp)
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                                ) {
+                                    Text(
+                                        text = "Route ${detail.route.shortName} · ${detail.activeVehicles.size} live",
+                                        style = MaterialTheme.typography.labelMedium
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Icon(
+                                        imageVector = Icons.Default.Close,
+                                        contentDescription = "Clear route filter",
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -702,7 +738,11 @@ fun MainScreen(
                 }
 
                 // Right-aligned vertical stack of Map Utility FABs above bottom sheet / telemetry card
-                val fabBottomPadding = if (selectedVehicle != null) 224.dp else 16.dp
+                val fabBottomPadding by animateDpAsState(
+                    targetValue = if (selectedVehicle != null) 224.dp else 16.dp,
+                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                    label = "fab_bottom_padding"
+                )
                 Column(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier

@@ -58,6 +58,7 @@ import org.maplibre.android.style.layers.PropertyFactory.iconRotationAlignment
 import org.maplibre.android.style.layers.PropertyFactory.iconSize
 import org.maplibre.android.style.layers.PropertyFactory.lineCap
 import org.maplibre.android.style.layers.PropertyFactory.lineColor
+import org.maplibre.android.style.layers.PropertyFactory.lineDasharray
 import org.maplibre.android.style.layers.PropertyFactory.lineOpacity
 import org.maplibre.android.style.layers.PropertyFactory.lineWidth
 import org.maplibre.android.style.layers.PropertyFactory.lineJoin
@@ -82,6 +83,7 @@ private const val STYLE_URI_OPENFREEMAP = "https://tiles.openfreemap.org/styles/
 
 // Sources
 private const val SRC_METRO_LINES = "bmtc-metro-lines-src"
+private const val SRC_METRO_LINES_IN_PROGRESS = "bmtc-metro-lines-in-progress-src"
 private const val SRC_METRO_STATIONS = "bmtc-metro-stations-src"
 private const val SRC_ROUTE_LINES = "bmtc-route-lines-src"
 private const val SRC_ROUTE_STOPS = "bmtc-route-stops-src"
@@ -92,6 +94,7 @@ private const val SRC_USER_LOCATION = "bmtc-user-location-src"
 
 // Layers
 private const val LYR_METRO_LINES = "bmtc-metro-lines-lyr"
+private const val LYR_METRO_LINES_IN_PROGRESS = "bmtc-metro-lines-in-progress-lyr"
 private const val LYR_METRO_STATIONS_CIRCLE = "bmtc-metro-stations-circle-lyr"
 private const val LYR_METRO_STATIONS_AVATAR = "bmtc-metro-stations-avatar-lyr"
 private const val LYR_METRO_STATIONS_LABEL = "bmtc-metro-stations-label-lyr"
@@ -409,6 +412,7 @@ fun BmtcMapCanvas(
         val style = mapLibreMap?.style ?: return@LaunchedEffect
         val vis = if (showMetroOverlay) Property.VISIBLE else Property.NONE
         style.getLayer(LYR_METRO_LINES)?.setProperties(visibility(vis))
+        style.getLayer(LYR_METRO_LINES_IN_PROGRESS)?.setProperties(visibility(vis))
         style.getLayer(LYR_METRO_STATIONS_CIRCLE)?.setProperties(visibility(vis))
         style.getLayer(LYR_METRO_STATIONS_AVATAR)?.setProperties(visibility(vis))
         style.getLayer(LYR_METRO_STATIONS_LABEL)?.setProperties(visibility(vis))
@@ -454,24 +458,37 @@ private fun setupMapSourcesAndLayers(style: Style) {
         )
     }
 
-    // 2. Namma Metro static lines & stations
-    val metroLineFeatures = BengaluruTransitReference.metroLinePolylines.map { (lineColor, points) ->
-        Feature.fromGeometry(
-            LineString.fromLngLats(points.map { Point.fromLngLat(it.lng, it.lat) })
-        ).apply {
-            addStringProperty("colorHex", lineColor.colorHex)
+    // 2. Namma Metro static lines (active solid vs in-progress dashed) & stations
+    val activeMetroLineFeatures = BengaluruTransitReference.metroLineSegments
+        .filter { it.isOperational }
+        .map { segment ->
+            Feature.fromGeometry(
+                LineString.fromLngLats(segment.points.map { Point.fromLngLat(it.lng, it.lat) })
+            ).apply {
+                addStringProperty("colorHex", segment.line.colorHex)
+            }
         }
-    }
+    val inProgressMetroLineFeatures = BengaluruTransitReference.metroLineSegments
+        .filter { !it.isOperational }
+        .map { segment ->
+            Feature.fromGeometry(
+                LineString.fromLngLats(segment.points.map { Point.fromLngLat(it.lng, it.lat) })
+            ).apply {
+                addStringProperty("colorHex", segment.line.colorHex)
+            }
+        }
     val metroStationFeatures = BengaluruTransitReference.metroStations.map { st ->
+        val mapLabel = if (st.isOperational) st.name else "${st.name} (In Progress)"
         Feature.fromGeometry(Point.fromLngLat(st.lng, st.lat)).apply {
             addStringProperty("stationId", st.id)
-            addStringProperty("stationName", st.name)
+            addStringProperty("stationName", mapLabel)
             addStringProperty("colorHex", st.line.colorHex)
             addStringProperty("metroIconId", "metro_avatar_${st.line.name.lowercase()}")
         }
     }
 
-    style.addSource(GeoJsonSource(SRC_METRO_LINES, FeatureCollection.fromFeatures(metroLineFeatures)))
+    style.addSource(GeoJsonSource(SRC_METRO_LINES, FeatureCollection.fromFeatures(activeMetroLineFeatures)))
+    style.addSource(GeoJsonSource(SRC_METRO_LINES_IN_PROGRESS, FeatureCollection.fromFeatures(inProgressMetroLineFeatures)))
     style.addSource(GeoJsonSource(SRC_METRO_STATIONS, FeatureCollection.fromFeatures(metroStationFeatures)))
     style.addSource(GeoJsonSource(SRC_ROUTE_LINES))
     style.addSource(GeoJsonSource(SRC_ROUTE_STOPS))
@@ -485,8 +502,19 @@ private fun setupMapSourcesAndLayers(style: Style) {
         LineLayer(LYR_METRO_LINES, SRC_METRO_LINES).withProperties(
             lineColor(Expression.get("colorHex")),
             lineWidth(4.5f),
-            lineOpacity(0.85f),
+            lineOpacity(0.88f),
             lineCap(Property.LINE_CAP_ROUND),
+            lineJoin(Property.LINE_JOIN_ROUND),
+            visibility(Property.NONE)
+        )
+    )
+    style.addLayer(
+        LineLayer(LYR_METRO_LINES_IN_PROGRESS, SRC_METRO_LINES_IN_PROGRESS).withProperties(
+            lineColor(Expression.get("colorHex")),
+            lineWidth(4.0f),
+            lineOpacity(0.75f),
+            lineDasharray(arrayOf(2.4f, 1.8f)),
+            lineCap(Property.LINE_CAP_BUTT),
             lineJoin(Property.LINE_JOIN_ROUND),
             visibility(Property.NONE)
         )

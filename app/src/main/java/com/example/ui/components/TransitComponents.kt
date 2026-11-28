@@ -1,11 +1,17 @@
 package com.example.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -79,6 +85,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
@@ -210,22 +217,43 @@ fun LivePulseDot(
     modifier: Modifier = Modifier
 ) {
     val infiniteTransition = rememberInfiniteTransition(label = "live_pulse")
-    val alpha by infiniteTransition.animateFloat(
+    val ringScale by infiniteTransition.animateFloat(
         initialValue = 1f,
-        targetValue = 0.28f,
+        targetValue = 2.25f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 900, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
+            animation = tween(durationMillis = 1350, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Restart
         ),
-        label = "pulse_alpha"
+        label = "pulse_ring_scale"
+    )
+    val ringAlpha by infiniteTransition.animateFloat(
+        initialValue = 0.68f,
+        targetValue = 0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1350, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "pulse_ring_alpha"
     )
     Box(
-        modifier = modifier
-            .size(size)
-            .alpha(alpha)
-            .clip(CircleShape)
-            .background(color)
-    )
+        contentAlignment = Alignment.Center,
+        modifier = modifier.size(size)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .scale(ringScale)
+                .alpha(ringAlpha)
+                .clip(CircleShape)
+                .background(color)
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clip(CircleShape)
+                .background(color)
+        )
+    }
 }
 
 @Composable
@@ -248,8 +276,13 @@ fun FloatingSearchAndFilters(
     var isFocused by remember { mutableStateOf(false) }
     val showSuggestions = isFocused && searchQuery.isNotBlank() &&
         (autocompleteRoutes.isNotEmpty() || autocompleteStops.isNotEmpty())
-    val formattedCount = remember(activeVehicleCount) {
-        NumberFormat.getIntegerInstance(Locale.US).format(activeVehicleCount)
+    val animatedCount by animateIntAsState(
+        targetValue = activeVehicleCount,
+        animationSpec = tween(durationMillis = 450, easing = FastOutSlowInEasing),
+        label = "animated_live_count"
+    )
+    val formattedCount = remember(animatedCount) {
+        NumberFormat.getIntegerInstance(Locale.US).format(animatedCount)
     }
 
     Column(
@@ -603,6 +636,23 @@ fun SelectedVehicleCard(
     val headerTitle = vehicle.routeLongName.ifBlank {
         vehicle.headsign.ifBlank { vehicle.category.displayName }
     }
+    val animatedSpeed by animateFloatAsState(
+        targetValue = vehicle.speedKmh,
+        animationSpec = tween(durationMillis = 400, easing = FastOutSlowInEasing),
+        label = "vehicle_speed_anim"
+    )
+    val followContainerColor by animateColorAsState(
+        targetValue = if (isFollowing) MaterialTheme.colorScheme.primary
+        else MaterialTheme.colorScheme.surfaceVariant,
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "follow_bg_color"
+    )
+    val followContentColor by animateColorAsState(
+        targetValue = if (isFollowing) MaterialTheme.colorScheme.onPrimary
+        else MaterialTheme.colorScheme.onSurface,
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "follow_fg_color"
+    )
 
     Card(
         shape = RoundedCornerShape(22.dp),
@@ -617,10 +667,31 @@ fun SelectedVehicleCard(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Bus3DAvatar(
-                    category = vehicle.category,
-                    size = 50.dp
-                )
+                Box(contentAlignment = Alignment.Center) {
+                    if (isFollowing) {
+                        val pulseTransition = rememberInfiniteTransition(label = "follow_avatar_pulse")
+                        val haloScale by pulseTransition.animateFloat(
+                            initialValue = 1f,
+                            targetValue = 1.24f,
+                            animationSpec = infiniteRepeatable(
+                                animation = tween(durationMillis = 1200, easing = FastOutSlowInEasing),
+                                repeatMode = RepeatMode.Reverse
+                            ),
+                            label = "follow_halo_scale"
+                        )
+                        Box(
+                            modifier = Modifier
+                                .size(52.dp)
+                                .scale(haloScale)
+                                .clip(CircleShape)
+                                .background(vehicle.category.toComposeColor().copy(alpha = 0.22f))
+                        )
+                    }
+                    Bus3DAvatar(
+                        category = vehicle.category,
+                        size = 50.dp
+                    )
+                }
                 Spacer(Modifier.width(10.dp))
                 RouteBadgePill(
                     shortName = vehicle.routeShortName,
@@ -669,7 +740,7 @@ fun SelectedVehicleCard(
                 TelemetryChip(
                     icon = Icons.Default.Speed,
                     label = "Speed",
-                    value = String.format(Locale.US, "%.0f km/h", vehicle.speedKmh),
+                    value = String.format(Locale.US, "%.0f km/h", animatedSpeed),
                     modifier = Modifier.weight(1f)
                 )
                 TelemetryChip(
@@ -689,10 +760,8 @@ fun SelectedVehicleCard(
                 FilledTonalButton(
                     onClick = onToggleFollow,
                     colors = ButtonDefaults.filledTonalButtonColors(
-                        containerColor = if (isFollowing) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.surfaceVariant,
-                        contentColor = if (isFollowing) MaterialTheme.colorScheme.onPrimary
-                        else MaterialTheme.colorScheme.onSurface
+                        containerColor = followContainerColor,
+                        contentColor = followContentColor
                     ),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                     modifier = Modifier

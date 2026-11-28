@@ -20,6 +20,10 @@ val FeederPurple = Color(0xFF8E24AA)
 val MetroPurple = Color(0xFF7B1FA2)
 val MetroGreen = Color(0xFF2E7D32)
 val MetroYellow = Color(0xFFF9A825)
+val MetroPink = Color(0xFFEC407A)
+val MetroBlue = Color(0xFF0288D1)
+val MetroOrange = Color(0xFFFB8C00)
+val MetroRed = Color(0xFFD32F2F)
 
 // Light Surface Palette
 val LightBackground = Color(0xFFF4F7FA)
@@ -54,4 +58,8 @@ fun MetroLineColor.toComposeColor(): Color = when (this) {
     MetroLineColor.PURPLE -> MetroPurple
     MetroLineColor.GREEN -> MetroGreen
     MetroLineColor.YELLOW -> MetroYellow
+    MetroLineColor.PINK -> MetroPink
+    MetroLineColor.BLUE -> MetroBlue
+    MetroLineColor.ORANGE -> MetroOrange
+    MetroLineColor.RED -> MetroRed
 }

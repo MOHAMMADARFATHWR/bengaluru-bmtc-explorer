@@ -1,0 +1,199 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 280" width="100%" role="img" aria-label="Bengaluru BMTC Bus Explorer animated transit network banner">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#051829"/>
+      <stop offset="55%" stop-color="#093B5C"/>
+      <stop offset="100%" stop-color="#042436"/>
+    </linearGradient>
+
+    <radialGradient id="cityGlow" cx="68%" cy="48%" r="48%">
+      <stop offset="0%" stop-color="#00B4D8" stop-opacity="0.20"/>
+      <stop offset="60%" stop-color="#006D77" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#051829" stop-opacity="0"/>
+    </radialGradient>
+
+    <filter id="softGlow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="2.5" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+
+    <clipPath id="cardClip">
+      <rect x="0" y="0" width="960" height="280" rx="20" ry="20"/>
+    </clipPath>
+
+    <!-- Transit Paths for animated vehicles -->
+    <path id="purpleRoute" d="M 410,168 C 490,152 575,146 655,140 C 735,134 830,124 918,128" fill="none"/>
+    <path id="greenRoute" d="M 555,22 C 580,82 615,120 632,148 C 646,180 622,226 595,264" fill="none"/>
+    <path id="blueAirportRoute" d="M 702,248 C 775,212 825,165 812,118 C 795,78 755,58 845,26" fill="none"/>
+    <path id="orrBusRoute" d="M 455,245 C 535,232 645,212 735,184 C 815,160 885,182 930,210" fill="none"/>
+  </defs>
+
+  <g clip-path="url(#cardClip)">
+    <!-- Backdrop -->
+    <rect width="960" height="280" fill="url(#bgGrad)"/>
+    <rect width="960" height="280" fill="url(#cityGlow)"/>
+
+    <!-- Subtle Bengaluru road grid -->
+    <g stroke="#38BDF8" stroke-opacity="0.07" stroke-width="1">
+      <line x1="420" y1="0" x2="420" y2="280"/>
+      <line x1="490" y1="0" x2="490" y2="280"/>
+      <line x1="560" y1="0" x2="560" y2="280"/>
+      <line x1="630" y1="0" x2="630" y2="280"/>
+      <line x1="700" y1="0" x2="700" y2="280"/>
+      <line x1="770" y1="0" x2="770" y2="280"/>
+      <line x1="840" y1="0" x2="840" y2="280"/>
+      <line x1="910" y1="0" x2="910" y2="280"/>
+      <line x1="380" y1="45" x2="960" y2="45"/>
+      <line x1="380" y1="100" x2="960" y2="100"/>
+      <line x1="380" y1="155" x2="960" y2="155"/>
+      <line x1="380" y1="210" x2="960" y2="210"/>
+    </g>
+
+    <!-- Ring Road Arc -->
+    <ellipse cx="675" cy="146" rx="185" ry="96" fill="none" stroke="#94A3B8" stroke-opacity="0.16" stroke-width="1.5" stroke-dasharray="5 6">
+      <animate attributeName="stroke-dashoffset" from="0" to="-44" dur="6s" repeatCount="indefinite"/>
+    </ellipse>
+
+    <!-- Active Metro Lines (Solid) -->
+    <!-- Purple Line -->
+    <use href="#purpleRoute" stroke="#7B1FA2" stroke-width="4" stroke-linecap="round" stroke-opacity="0.92" filter="url(#softGlow)"/>
+    <!-- Green Line -->
+    <use href="#greenRoute" stroke="#2E7D32" stroke-width="4" stroke-linecap="round" stroke-opacity="0.92" filter="url(#softGlow)"/>
+    <!-- Yellow Line -->
+    <path d="M 632,202 C 685,204 726,216 792,256" fill="none" stroke="#F9A825" stroke-width="4" stroke-linecap="round" stroke-opacity="0.92"/>
+    <!-- Pink Line (Active Elevated Southern Stretch) -->
+    <path d="M 672,262 L 675,198" fill="none" stroke="#EC407A" stroke-width="4" stroke-linecap="round" stroke-opacity="0.95"/>
+
+    <!-- In-Progress Metro Lines (Animated Marching Dashes) -->
+    <!-- Pink Line (Underground In Progress) -->
+    <path d="M 675,198 C 676,162 686,120 714,74" fill="none" stroke="#EC407A" stroke-width="3.5" stroke-dasharray="7 5" stroke-opacity="0.85">
+      <animate attributeName="stroke-dashoffset" from="0" to="-24" dur="2.2s" repeatCount="indefinite"/>
+    </path>
+    <!-- Blue Line (Airport / ORR In Progress) -->
+    <use href="#blueAirportRoute" stroke="#0288D1" stroke-width="3.5" stroke-dasharray="8 5" stroke-opacity="0.88">
+      <animate attributeName="stroke-dashoffset" from="0" to="-26" dur="2s" repeatCount="indefinite"/>
+    </use>
+    <!-- Orange Line (Phase 3 In Progress) -->
+    <path d="M 672,228 C 578,225 516,178 552,92 C 585,62 640,56 692,62" fill="none" stroke="#FB8C00" stroke-width="3" stroke-dasharray="6 5" stroke-opacity="0.82">
+      <animate attributeName="stroke-dashoffset" from="0" to="-22" dur="2.6s" repeatCount="indefinite"/>
+    </path>
+    <!-- Red Line (Phase 3A In Progress) -->
+    <path d="M 692,62 C 684,116 695,168 748,205 C 805,230 865,244 920,256" fill="none" stroke="#D32F2F" stroke-width="3" stroke-dasharray="6 5" stroke-opacity="0.82">
+      <animate attributeName="stroke-dashoffset" from="0" to="-22" dur="2.8s" repeatCount="indefinite"/>
+    </path>
+
+    <!-- Interchange Station Hubs with Pulsing Radar Rings -->
+    <!-- Majestic Hub -->
+    <g transform="translate(612, 143)">
+      <circle r="5" fill="#FFFFFF" stroke="#7B1FA2" stroke-width="2.5"/>
+      <circle r="5" fill="none" stroke="#4DD0E1" stroke-width="1.5">
+        <animate attributeName="r" values="5;16;5" dur="2.6s" repeatCount="indefinite"/>
+        <animate attributeName="stroke-opacity" values="0.85;0;0.85" dur="2.6s" repeatCount="indefinite"/>
+      </circle>
+    </g>
+
+    <!-- Silk Board / Jayadeva South Hub -->
+    <g transform="translate(702, 214)">
+      <circle r="4.5" fill="#FFFFFF" stroke="#F9A825" stroke-width="2.5"/>
+      <circle r="4.5" fill="none" stroke="#10B981" stroke-width="1.5">
+        <animate attributeName="r" values="4.5;14;4.5" dur="2.2s" begin="0.7s" repeatCount="indefinite"/>
+        <animate attributeName="stroke-opacity" values="0.8;0;0.8" dur="2.2s" begin="0.7s" repeatCount="indefinite"/>
+      </circle>
+    </g>
+
+    <!-- KIA Airport Terminal Hub -->
+    <g transform="translate(845, 26)">
+      <circle r="4.5" fill="#FFFFFF" stroke="#00897B" stroke-width="2.5"/>
+      <circle r="4.5" fill="none" stroke="#0288D1" stroke-width="1.5">
+        <animate attributeName="r" values="4.5;14;4.5" dur="2.8s" begin="1.1s" repeatCount="indefinite"/>
+        <animate attributeName="stroke-opacity" values="0.8;0;0.8" dur="2.8s" begin="1.1s" repeatCount="indefinite"/>
+      </circle>
+    </g>
+
+    <!-- Animated Moving Bus Markers (Ordinary Blue, Vajra Red, Vayu Vajra Teal, Feeder Purple) -->
+    <!-- Ordinary Bus gliding along Purple/Central corridor -->
+    <g filter="url(#softGlow)">
+      <rect x="-8" y="-5" width="16" height="10" rx="3.5" fill="#1E88E5" stroke="#FFFFFF" stroke-width="1.5"/>
+      <circle cx="5" cy="-2.5" r="1.1" fill="#FFF59D"/>
+      <circle cx="5" cy="2.5" r="1.1" fill="#FFF59D"/>
+      <animateMotion dur="7.5s" repeatCount="indefinite" rotate="auto">
+        <mpath href="#purpleRoute"/>
+      </animateMotion>
+    </g>
+
+    <!-- Vajra AC Bus gliding along ORR corridor -->
+    <g filter="url(#softGlow)">
+      <rect x="-8" y="-5" width="16" height="10" rx="3.5" fill="#E53935" stroke="#FFFFFF" stroke-width="1.5"/>
+      <rect x="-3" y="-3" width="6" height="6" rx="1.5" fill="#E2E8F0"/>
+      <animateMotion dur="6.8s" begin="1.2s" repeatCount="indefinite" rotate="auto">
+        <mpath href="#orrBusRoute"/>
+      </animateMotion>
+    </g>
+
+    <!-- Vayu Vajra Airport Coach gliding toward KIA -->
+    <g filter="url(#softGlow)">
+      <rect x="-8.5" y="-5" width="17" height="10" rx="3.5" fill="#00897B" stroke="#FFFFFF" stroke-width="1.5"/>
+      <rect x="-3" y="-3" width="6" height="6" rx="1.5" fill="#E2E8F0"/>
+      <animateMotion dur="8.2s" begin="0.4s" repeatCount="indefinite" rotate="auto">
+        <mpath href="#blueAirportRoute"/>
+      </animateMotion>
+    </g>
+
+    <!-- Metro Feeder Bus along Green North-South corridor -->
+    <g filter="url(#softGlow)">
+      <rect x="-7.5" y="-4.5" width="15" height="9" rx="3" fill="#8E24AA" stroke="#FFFFFF" stroke-width="1.5"/>
+      <animateMotion dur="7.2s" begin="2.5s" repeatCount="indefinite" rotate="auto">
+        <mpath href="#greenRoute"/>
+      </animateMotion>
+    </g>
+
+    <!-- Left Content Panel (Title, Live Pill, Fleet Legend) -->
+    <g transform="translate(36, 36)">
+      <!-- Live Pulse Pill -->
+      <rect x="0" y="0" width="236" height="28" rx="14" fill="#10B981" fill-opacity="0.16" stroke="#10B981" stroke-opacity="0.45"/>
+      <circle cx="16" cy="14" r="4.5" fill="#10B981"/>
+      <circle cx="16" cy="14" r="4.5" fill="none" stroke="#10B981" stroke-width="1.5">
+        <animate attributeName="r" values="4.5;10;4.5" dur="1.8s" repeatCount="indefinite"/>
+        <animate attributeName="opacity" values="0.9;0;0.9" dur="1.8s" repeatCount="indefinite"/>
+      </circle>
+      <text x="28" y="18.5" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="11.5" font-weight="700" fill="#6EE7B7" letter-spacing="0.4">
+        LIVE GTFS-RT · 4,000+ BUSES
+      </text>
+
+      <!-- App Title -->
+      <text x="0" y="68" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="32" font-weight="800" fill="#FFFFFF" letter-spacing="-0.5">
+        Bengaluru BMTC
+      </text>
+      <text x="0" y="104" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="32" font-weight="800" fill="#4DD0E1" letter-spacing="-0.5">
+        Bus Explorer
+      </text>
+
+      <text x="0" y="134" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="13.5" fill="#CBD5E1">
+        60 fps MapLibre Live Fleet · Offline GTFS · 7 Metro Lines
+      </text>
+
+      <!-- Fleet Category Pills -->
+      <g transform="translate(0, 158)" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="11" font-weight="700" fill="#FFFFFF">
+        <rect x="0" y="0" width="76" height="24" rx="12" fill="#1E88E5"/>
+        <text x="38" y="16" text-anchor="middle">Ordinary</text>
+
+        <rect x="84" y="0" width="74" height="24" rx="12" fill="#E53935"/>
+        <text x="121" y="16" text-anchor="middle">Vajra AC</text>
+
+        <rect x="166" y="0" width="84" height="24" rx="12" fill="#00897B"/>
+        <text x="208" y="16" text-anchor="middle">Vayu Vajra</text>
+
+        <rect x="258" y="0" width="94" height="24" rx="12" fill="#8E24AA"/>
+        <text x="305" y="16" text-anchor="middle">Metro Feeder</text>
+      </g>
+
+      <!-- Subtle Metro Legend -->
+      <text x="0" y="206" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="11" fill="#94A3B8">
+        Solid Metro = Active · Dashed Metro = In Progress (Pink / Blue / Orange / Red)
+      </text>
+    </g>
+  </g>
+</svg>

@@ -127,4 +127,28 @@ class TransitLogicUnitTest {
             assertEquals(listOf(2, 1), batches)
             assertEquals(listOf("Majestic\nPlatform 4", "Shivajinagar", "KR Market"), names)
         }
+
+    @Test
+    fun `namma metro reference includes all 7 lines with accurate active and in-progress segments`() {
+        val lines = com.example.domain.model.MetroLineColor.entries
+        assertEquals(7, lines.size)
+
+        val stations = BengaluruTransitReference.metroStations
+        assertTrue(lines.all { line -> stations.any { it.line == line } })
+
+        val segments = BengaluruTransitReference.metroLineSegments
+        val pinkSegments = segments.filter { it.line == com.example.domain.model.MetroLineColor.PINK }
+        assertTrue("Pink Line should have an active segment", pinkSegments.any { it.isOperational })
+        assertTrue("Pink Line should have an in-progress segment", pinkSegments.any { !it.isOperational })
+
+        val inProgressLines = listOf(
+            com.example.domain.model.MetroLineColor.BLUE,
+            com.example.domain.model.MetroLineColor.ORANGE,
+            com.example.domain.model.MetroLineColor.RED
+        )
+        inProgressLines.forEach { line ->
+            val segs = segments.filter { it.line == line }
+            assertTrue("$line should have in-progress segments", segs.isNotEmpty() && segs.none { it.isOperational })
+        }
+    }
 }

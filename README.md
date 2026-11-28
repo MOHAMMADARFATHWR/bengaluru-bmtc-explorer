@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/bmtc_hero_animated.svg" alt="Bengaluru BMTC Bus Explorer — Animated Transit Network Banner" width="100%" />
+</p>
+
 # Bengaluru BMTC Bus Explorer
 
 A native Android transit explorer for **Bengaluru's BMTC bus network** and **Namma Metro**, built with **Kotlin**, **Jetpack Compose**, **Material 3**, **MapLibre Native**, **Room**, **WorkManager**, and **Hilt**. Inspired by [maps.reclaim.city/bmtc/](https://maps.reclaim.city/bmtc/).
@@ -24,7 +28,7 @@ A native Android transit explorer for **Bengaluru's BMTC bus network** and **Nam
 1. **Bus Routes:** Searchable, category-synced list of all BMTC routes with 3D avatars and live bus counts; tapping draws route polylines, highlights stops, and collapses the sheet.
 2. **Route Numbers:** Virtualized `LazyVerticalGrid` grouped by BMTC series (`KIA`, `500-Series`, `V-Series`, `MF-Series`, `G-Series`, `300-Series`, `200-Series`, `Other`) with Up/Down direction toggle, live vehicles, and ordered stops.
 3. **Bus Stops:** Toggle between GPS distance-sorted **Nearby Stops** and **All Stops** instant search, plus a live/scheduled **Arrival Board** combining GTFS-RT `TripUpdates` and static `stop_times.txt`.
-4. **Namma Metro:** Filterable Purple, Green, and Yellow line stations with interchange highlights, 500 m feeder stop mapping, and connecting `MF` / trunk BMTC routes with live counts.
+4. **Namma Metro:** All 7 lines — active corridors (**Purple**, **Green**, **Yellow**, and **Pink** elevated) plus **In Progress** corridors (**Pink** underground, **Blue** Airport/ORR, **Orange** Phase 3, **Red** Phase 3A) rendered as solid vs. dashed map polylines with status filters, 500 m feeder stops, and connecting `MF` / trunk BMTC routes.
 5. **Termini:** Major Bengaluru TTMCs and hubs (Kempegowda/Majestic, Shivajinagar, KR Market, Banashankari, Shantinagar, Yeshwantpur, Silk Board, Electronic City, Whitefield, Kengeri, and more) with live counts and **View Live Hub** camera focus.
 6. **Dashboard:** Hero KPIs (active buses, active routes, GTFS-RT feed health from `status.json`), proportional stacked fleet breakdown bar + cards, and Top 10 live routes leaderboard.
 
