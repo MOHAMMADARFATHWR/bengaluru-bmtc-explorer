@@ -1,0 +1,6 @@
+{
+  "name": "Bengaluru BMTC Bus Explorer",
+  "description": "Live Bengaluru BMTC bus tracker, route explorer, stop arrival boards, Namma Metro interchange, and fleet analytics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

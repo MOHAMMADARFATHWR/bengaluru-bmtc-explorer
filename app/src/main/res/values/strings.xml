@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">Bengaluru BMTC Bus Explorer</string>
+    <string name="loading_network">Loading the Bengaluru bus network…</string>
+    <string name="search_hint">Search routes, stops, areas…</string>
+    <string name="retry">Retry</string>
+    <string name="enable_location">Enable Location</string>
+    <string name="clear_selection">Clear</string>
+</resources>
